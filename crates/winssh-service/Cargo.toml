@@ -23,22 +23,20 @@ winssh-s3 = { workspace = true }
 winssh-serial = { workspace = true }
 winssh-telnet = { workspace = true }
 winssh-proxy = { workspace = true }
-winssh-clash = { workspace = true }
 winssh-easytier = { workspace = true }
-winssh-assistant = { workspace = true }
+
 winssh-zmodem = { workspace = true }
 winssh-terminal = { workspace = true }
 winssh-monitor = { workspace = true }
 winssh-docker = { workspace = true }
-winssh-backup = { workspace = true }
 winssh-localfs = { workspace = true }
 winssh-wslfs = { workspace = true }
 winssh-netstats = { workspace = true }
 winssh-desktop = { workspace = true }
-winssh-updater = { workspace = true }
 
 # 外部依赖：SeaORM/tokio 数据访问，russh/suppaftp 传输类型，多语言与共享类型。
 anyhow = { workspace = true }
+aes-gcm = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 futures = { workspace = true }
@@ -56,19 +54,16 @@ log = { workspace = true }
 rand = { workspace = true }
 ssh-key = { workspace = true }
 # 各文件后端服务直用其客户端类型：S3(`s3`)、WebDAV(reqwest_dav/reqwest/bytes/
-# percent-encoding)、串口(serialport)，备份解包用 zip。
+# percent-encoding) 与串口(serialport)。
 rust-s3 = { workspace = true }
 reqwest = { workspace = true }
 reqwest_dav = { workspace = true }
 bytes = { workspace = true }
 percent-encoding = { workspace = true }
 serialport = { workspace = true }
-zip = { workspace = true }
 base64 = { workspace = true }
 
 [dev-dependencies]
-# 服务层测试里造/解图片（助手截图上传那条路）。
-image = { workspace = true }
 # 单元测试要 webdav 那个 `#[cfg(any(test, feature = "test-support"))]` 门控的
 # fake 服务（`webdav::fake_server`）。在 dev-deps 里单独点亮，不影响
 # `[dependencies]` 里那份静态链接。`sftp::fake` 等其它本来就没这个 feature 门。

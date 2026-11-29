@@ -1,7 +1,7 @@
 //! rust-s3 的接线：一台 S3 端点的连接参数，装成一只 `s3::Bucket`。
 //!
-//! 主机的文件面板（[`crate::service::S3Service`]）与备份同步（[`crate::backup`]）
-//! 共用这一份：端点、密钥、Region、寻址风格四样东西怎么折成 rust-s3 的
+//! 主机的文件面板（[`crate::service::S3Service`]）共用这一份：端点、密钥、
+//! Region、寻址风格四样东西怎么折成 rust-s3 的
 //! `Region::Custom` / `Credentials` / 路径风格，只在这里写一遍。
 //!
 //! 外加 rust-s3 没替我们做的两件小事：对端拒绝时把 S3 那段错误 XML 说成

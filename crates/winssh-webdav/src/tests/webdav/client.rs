@@ -17,10 +17,10 @@
     #[test]
     fn requests_carry_the_mount_point() {
         // 线上踩过的坑（alist / openlist，端点 `https://host/dav`）：最早一版发请求
-        // 时漏拼了挂载点，`PROPFIND` 打到站点根的 `/winssh_backups` 上，服务器回
-        // 405，备份列表报错、文件面板进不去目录。面板的 `/` 必须是服务器上的 `/dav`。
+        // 时漏拼了挂载点，`PROPFIND` 打到站点根的 `/documents` 上，服务器回
+        // 405，文件面板报错。面板的 `/` 必须是服务器上的 `/dav`。
         assert_eq!(request_path("/dav", "/"), "dav");
-        assert_eq!(request_path("/dav", "/winssh_backups"), "dav/winssh_backups");
+        assert_eq!(request_path("/dav", "/documents"), "dav/documents");
         assert_eq!(request_path("/dav", "/a/b.txt"), "dav/a/b.txt");
         assert_eq!(request_path("", "/a/b.txt"), "a/b.txt");
         assert_eq!(request_path("", "/"), "");
@@ -40,7 +40,7 @@
     fn href_comes_back_as_panel_path() {
         assert_eq!(panel_of_href("/dav", "/dav/"), "/");
         assert_eq!(panel_of_href("/dav", "/dav"), "/");
-        assert_eq!(panel_of_href("/dav", "/dav/winssh_backups/"), "/winssh_backups");
+        assert_eq!(panel_of_href("/dav", "/dav/documents/"), "/documents");
         assert_eq!(
             panel_of_href("/dav", "/dav/%E5%A4%87%E4%BB%BD/a%20b.txt"),
             "/备份/a b.txt"
@@ -110,7 +110,7 @@
     fn not_found_is_only_404() {
         assert!(is_not_found(&mismatch(404)));
         // 405 是"这个地址不接受 WebDAV 方法" —— 端点没指到挂载点时站点根回的
-        // 就是它。当成"不存在"的话，备份列表会悄悄变空，用户以为自己没备份过。
+        // 就是它。当成"不存在"的话，文件面板会把路径错误当成空目录。
         assert!(!is_not_found(&mismatch(405)));
         assert!(!is_not_found(&mismatch(401)));
         assert!(!is_not_found(&mismatch(409)));

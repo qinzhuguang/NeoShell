@@ -1,30 +1,9 @@
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <!-- Left Eye Neon Chevron Gradient -->
-    <linearGradient id="slimNeonChevron" x1="100" y1="130" x2="245" y2="240" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#8B5CF6"/>
-    </linearGradient>
-
-    <!-- Ceramic Gradient -->
-    <linearGradient id="slimCeramic" x1="200" y1="140" x2="380" y2="380" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#E2E8F0"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Left Eye: Terminal Prompt Chevron (>) -->
-  <path d="M 122 148 L 226 212 L 122 276"
-        stroke="url(#slimNeonChevron)"
-        stroke-width="32"
-        stroke-linecap="round"
-        stroke-linejoin="round"/>
-
-  <!-- Right Eye: Oval / Cursor Pill -->
-  <ellipse cx="368" cy="212" rx="28" ry="58" fill="url(#slimCeramic)"/>
-
-  <!-- Smile Crescent Curve -->
-  <path d="M 96 322 C 168 396 324 396 432 274 C 330 376 186 376 96 322 Z"
-        fill="url(#slimCeramic)"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512" version="1.1">
+<g id="surface1">
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(9.019608%,14.117648%,23.137255%);fill-opacity:1;" d="M 56 64 L 456 64 C 477.332031 64 488 74.667969 488 96 L 488 416 C 488 437.332031 477.332031 448 456 448 L 56 448 C 34.667969 448 24 437.332031 24 416 L 24 96 C 24 74.667969 34.667969 64 56 64 Z M 56 64 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(14.509805%,38.82353%,92.156863%);fill-opacity:1;" d="M 56 64 L 456 64 C 477.332031 64 488 74.667969 488 96 L 488 144 L 24 144 L 24 96 C 24 74.667969 34.667969 64 56 64 Z M 56 64 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(29.019609%,87.058824%,50.196081%);fill-opacity:1;" d="M 102 236 C 96.667969 230.667969 96.667969 225 102 219 C 107.332031 213 113.332031 213 120 219 L 184 271 C 190.667969 277 190.667969 283 184 289 L 120 341 C 113.332031 347 107.332031 347 102 341 C 96.667969 335 96.667969 329.332031 102 324 L 155 280 Z M 102 236 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(98.431373%,74.901962%,14.117648%);fill-opacity:1;" d="M 240 320 L 320 320 C 330.667969 320 336 325.332031 336 336 C 336 346.667969 330.667969 352 320 352 L 240 352 C 229.332031 352 224 346.667969 224 336 C 224 325.332031 229.332031 320 240 320 Z M 240 320 "/>
+</g>
 </svg>

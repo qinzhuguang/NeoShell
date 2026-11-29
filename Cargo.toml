@@ -4,9 +4,11 @@ version = "0.0.5"
 edition = "2024"
 description = "A native cross-platform SSH client"
 license = "Apache-2.0"
+# 三个 bin（主程序 + broker + easytier-host）里 `cargo run` 默认跑主程序。
+default-run = "winssh-pro"
 
-# Clash 那一档要的提权小助手（见 `src/bin/broker.rs`）：GUI 留在用户态，
-# 拨 TUN 时经 UAC 把它拉起来，由它代为启动/看住 mihomo。发版产物名用连字符
+# EasyTier 虚拟网卡要的提权小助手（见 `src/bin/broker.rs`）：GUI 留在用户态，
+# 拨 TUN 时经 UAC 把它拉起来，由它代为启动/看住组网 host。发版产物名用连字符
 # 与主程序对齐（`winssh-broker.exe`）。main.rs 那条不用显式声明 ——
 # autobins 照旧把它发现成 `winssh-pro`。
 [[bin]]
@@ -84,20 +86,18 @@ winssh-webdav = { path = "crates/winssh-webdav" }
 winssh-ftp = { path = "crates/winssh-ftp" }
 winssh-broker-protocol = { path = "crates/winssh-broker-protocol" }
 winssh-broker-client = { path = "crates/winssh-broker-client" }
-winssh-clash = { path = "crates/winssh-clash" }
-winssh-assistant = { path = "crates/winssh-assistant" }
 winssh-zmodem = { path = "crates/winssh-zmodem" }
 winssh-terminal = { path = "crates/winssh-terminal" }
 winssh-desktop = { path = "crates/winssh-desktop" }
 winssh-netstats = { path = "crates/winssh-netstats" }
 winssh-vnc = { path = "crates/winssh-vnc" }
 winssh-rdp = { path = "crates/winssh-rdp" }
-winssh-backup = { path = "crates/winssh-backup" }
 winssh-monitor = { path = "crates/winssh-monitor" }
 winssh-docker = { path = "crates/winssh-docker" }
 winssh-service = { path = "crates/winssh-service" }
-winssh-updater = { path = "crates/winssh-updater" }
 anyhow = "1"
+# 保险箱落库加密。这一份本来就在 ssh-key 的图上，钉同一个版本避免两套 aead 类型。
+aes-gcm = "0.11"
 
 # GPUI 与组件库都从 gpui-kit 这一个门面 crate 进来（原 longbridge/gpui-component
 # 仓库已并进去，见 refs/gpui-kit）。应用侧只列这一行，各层按名字取：
@@ -149,8 +149,7 @@ zmodem2 = "0.7.3"
 futures = "0.3"
 async-trait = "0.1"
 flate2 = "1"
-zip = { version = "9", default-features = false, features = ["deflate"] }
-# macOS 更新包是 `.tar.gz`（与发版产物同一份），解包用 tar + flate2。
+# Docker 镜像导出包是 `.tar.gz`。
 tar = "0.4"
 log = "0.4"
 env_logger = "0.11"
@@ -225,29 +224,14 @@ serde_json = "1"
 # build.rs 在构建期转成静态色表，toml 只进 build-dependencies，不进正式构建。
 toml = "0.9"
 
-# 订阅正文是 YAML（Clash 配置），见 `src/clash/config.rs`：要读懂里面的节点、
-# 策略组与分流规则给界面看，还要把端口那几项盖进去再交给 mihomo。这份解读
-# 用 serde 那套 `Value` 来做，所以挑的是 serde_yaml 那一族的维护分支 ——
-# 上游 `serde_yaml` 0.9 已归档停更，`serde_yaml_ng` 是它的直接后继（同一个
-# unsafe-libyaml 底座，API 逐字兼容，改动只在修 bug），换过去只是换个名字。
-serde_yaml_ng = "0.10"
 
 # 主机配置的数据层：SeaORM 负责 SQLite 的访问，sqlx 自带静态编译的 SQLite，
 # 不依赖系统安装的库；异步操作跑在应用级 tokio runtime 上（见 src/db/mod.rs）。
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio", "macros"] }
-# `process` 那一档是 Clash 订阅要的：mihomo 是个独立程序，由我们起、由我们收
-# （见 `src/clash/runtime.rs`）—— 不用它就得回到同步的 `std::process`，把整个
-# 会话线程堵在 `wait()` 上。`signal` 不开：Windows 上没有信号可发，停子进程
-# 走的是 `kill()`。
+# `process` 用于启动和管理子进程；`signal` 不开：Windows 上没有信号可发，停子进程走 `kill()`。
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "io-util", "macros", "fs", "process"] }
 # 跨平台的应用数据目录（Windows 是 %APPDATA%，macOS 是 ~/Library/Application Support）。
 dirs = "7"
-# 智能助手的本机 `search_files`：ripgrep 那套目录遍历（认 .gitignore、跳隐藏
-# 目录、不跟软链接）、文件名 glob 与正文正则。三个本来就在依赖树里（别的库
-# 间接带进来的），这里只是变成直接依赖。
-ignore = "0.4"
-globset = "0.4"
-regex = "1"
 # 本机文件工具的单测在临时目录里搭一棵小树。
 tempfile = "3"
 
@@ -257,19 +241,6 @@ tempfile = "3"
 # `ssh-key` 要的 `rand_core` 0.10 走，不然 `PrivateKey::random` 收不下它。
 rand = "0.10"
 
-# 智能助手的 Agent 运行时。rig 自 0.42 起拆成两层：`rig-core` 是供应商无关的
-# 模型/消息/工具契约（openai 与 anthropic 两种协议的客户端都在它的
-# `providers` 下），`rig-agent` 是经典的 builder + 运行循环 + 类型化钩子。
-# 人工审核就落在钩子上：0.43 起是派发边界上的 `AgentHook::on_dispatch`，
-# 返回 Proceed / skip / stop，不必自己手写多轮循环。
-#
-# `rig-agent` 对 `rig-core` 是 default-features = false 的依赖，HTTP 后端
-# 得由我们这份直接依赖把特性点亮：`reqwest` 拉进 `rig-reqwest`（0.43 起
-# reqwest 传输拆成了单独的 crate），客户端的 `client()` 构造器门在它后面；
-# `rustls` 给它开 TLS，少了它 https 地址一个都连不上。`derive` 特性
-# 不开：工具都是手写的 `Tool` impl，用不着再拖一份宏展开的依赖。
-rig-agent = { version = "0.46", default-features = false }
-rig-core = { version = "0.46", default-features = false, features = ["reqwest", "rustls"] }
 
 # 界面文案的多语言查表。选 rust-i18n 是因为组件库自己就在用它（见
 # `refs/gpui-kit/crates/component/src/lib.rs` 的 `i18n!`）：同一个库意味着
@@ -280,8 +251,7 @@ rust-i18n = "4.2"
 # 启动时问一下系统"现在是什么语言"。它本来就在依赖树里（cosmic-text 用它），
 # 变成直接依赖不多编译一份东西；比自己读 LANG / GetUserDefaultLocaleName 稳。
 sys-locale = "0.3"
-# WebDAV（WebDAV 主机的文件面板，见 `src/webdav/` 与 `crate::service::WebdavService`；
-# 以及备份同步的 WebDAV 那一档，见 `src/backup.rs`）。
+# WebDAV 主机的文件面板，见 `src/webdav/` 与 `crate::service::WebdavService`。
 #
 # 直接用 reqwest_dav，不再经 OpenDAL 转一道：OpenDAL 一个 crate 就拖进几十个
 # 传递依赖（它按"所有服务共用一套 op 抽象"长的），而我们只要 WebDAV 那七八个
@@ -312,7 +282,7 @@ rustls-platform-verifier = "0.7"
 # 不受信任证书确认框上的主题、颁发者、有效期从证书里解出来。同样本来就在
 # 依赖树里（IronRDP 用它）。
 x509-cert = { version = "0.2", default-features = false }
-# S3 对象存储（S3 主机的文件面板、备份同步的 S3 一档），见 `src/s3/`。
+# S3 对象存储主机的文件面板，见 `src/s3/`。
 # rust-s3 一个 `Bucket` 就是一只完整的 S3 客户端：SigV4 签名、列桶、
 # ListObjectsV2、分片上传、服务端复制都在里面，不再自己补签名与 XML。
 #
@@ -329,13 +299,7 @@ rust-s3 = { version = "0.38", default-features = false, features = ["with-tokio"
 # 加密后端走进程默认的 aws-lc-rs（`src/tls.rs`），它点亮的 `ring` 本来就被
 # EasyTier 编进来了，不多编一套。
 reqwest-s3-tls = { package = "reqwest", version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
-aes-gcm = "0.11.1"
-pbkdf2 = "0.13.0"
 sha2 = "0.11.0"
-# 更新包的签名验证（纯 Rust、零依赖的 minisign 校验器）。发版时 CI 用 minisign
-# 给每个产物出 `.minisig`，客户端下载后先验签再执行 —— 更新接口或下载源被换掉
-# 时，伪造的包过不了这一关。见 crates/winssh-updater/src/signature.rs。
-minisign-verify = "0.3.0"
 # 注意：这一份在文件末尾被 `[patch.crates-io]` 换成了打过补丁的本地副本
 # （`vendor/vnc-rs`）—— 剪贴板那两处上游绕不开的事都落在那里，见那条注释。
 vnc-rs = "0.6.0"
@@ -343,11 +307,6 @@ vnc-rs = "0.6.0"
 # 一帧 `RgbaImage`（见 `src/vnc/canvas.rs`），版本与 gpui 依赖的那份同一条
 # 解析线。
 #
-# 编解码器那几档是智能助手的图片要的（`src/assistant/image.rs`）：剪贴板里的
-# 截图在 Windows 上是一张 BMP（CF_DIB），浏览器复制出来的可能是 WebP / GIF，
-# 统统解开、缩到模型收的尺寸，再编成 PNG（照片类太大时退成 JPEG）。这几档
-# gpui 自己早就点亮了（它的剪贴板与 `img()` 靠它们解码），这里写出来只是不靠
-# 特性合并的巧合，不多编译一份东西。
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "gif", "webp"] }
 # 系统托盘（见 `src/tray/`）。它自己建一个隐藏窗口收 shell 的回调，事件经
 # 全进程的 channel 送出来 —— 不占主线程的消息循环，也不需要应用给它跑什么
@@ -520,17 +479,6 @@ strum = "0.28"
 percent-encoding = "2"
 bytes = "1"
 
-# Clash 订阅那两处 HTTP（见 `src/clash/`）：拉订阅正文本体，以及跟本机
-# mihomo 的外部控制口说话。图上本来就有 reqwest 0.13（`reqwest_dav` 的
-# WebDAV 传输、rig 的后端都用它），这里只是把它变成直接依赖，
-# 不多编译一份东西 —— 所以版本跟着图上那一份走。
-#
-# 关掉默认特性、只留 `rustls` 与 `json`：默认那一档里 `system-proxy` 是要
-# 紧的一项 —— 它会让 reqwest 去读 Windows 的系统代理设置，而我们**正是**在
-# 改那份设置的那一方（`src/clash/system_proxy.rs`）。代理开着的时候，连
-# `127.0.0.1` 上那个控制口都可能被绕进代理里，于是"设置系统代理"这一步自己
-# 先把控制通道掐了。两处请求都显式 `no_proxy()`，这一档干脆不点亮。
-#
 # `stream` 是 WebDAV 传输要的：下载走 `Response::bytes_stream()`、上传用
 # `Body::wrap_stream()` 一块一块喂，都不把整个文件读进内存（见
 # `src/service/webdav_service.rs`）。reqwest 0.13 里这几个入口都挂在这个特性下。
@@ -557,14 +505,7 @@ tower-service = "0.3"
 # 这里通过 feature 统一间接作用在 russh 依赖的那份 aws-lc-rs 上，版本与 russh 的要求一致；
 # resolver v2 下这一段只在编译 Windows 目标时生效，不会影响 Linux/macOS。
 aws-lc-rs = { version = "1.16.2", features = ["prebuilt-nasm"] }
-# Clash 的「系统代理」那一档（见 `src/clash/system_proxy.rs`）：往
-# `HKCU\…\Internet Settings` 里写 `ProxyEnable` / `ProxyServer`，改完再喊一声
-# `InternetSetOptionW` 让已经开着的程序当场认账。两件事分属两份 API ——
-# 注册表用 `winreg`（它自己就是 windows-sys 的薄封装，读写值不必手搓
-# `RegQueryValueExW` 那一套缓冲区），广播用 windows-sys 的 WinInet 那一档。
-# 两个版本都跟着图上已有那一份走；其余平台没有这一档，开关会说清楚。
-winreg = "0.56"
-# 提权 broker 那一档（`src/clash/broker.rs` 与 `src/bin/broker.rs`）要用到：
+# 提权 broker（EasyTier 虚拟网卡用，见 `src/bin/broker.rs`）要用到：
 # 装服务那一次 UAC 的 ShellExecuteExW(runas)（Win32_UI_Shell）、
 # SCM 服务的装/起/停/卸（Win32_System_Services）、
 # 服务与用户进程的双向 AMSI（Win32_System_Services）、
@@ -576,7 +517,6 @@ winreg = "0.56"
 # 服务那根管道的 SDDL 安全描述符（Win32_Security_Authorization）、
 # ShellExecuteExW 里的 COM 初始化（Win32_System_Com）。
 windows-sys = { version = "0.61", features = [
-    "Win32_Networking_WinInet",
     "Win32_Foundation",
     "Win32_UI_Shell",
     "Win32_Storage_FileSystem",
@@ -607,15 +547,12 @@ winssh-telnet = { workspace = true }
 winssh-webdav = { workspace = true }
 winssh-ftp = { workspace = true }
 winssh-broker-protocol = { workspace = true }
-winssh-clash = { workspace = true }
-winssh-assistant = { workspace = true }
 winssh-zmodem = { workspace = true }
 winssh-terminal = { workspace = true }
 winssh-desktop = { workspace = true }
 winssh-netstats = { workspace = true }
 winssh-vnc = { workspace = true }
 winssh-rdp = { workspace = true }
-winssh-backup = { workspace = true }
 winssh-monitor = { workspace = true }
 winssh-docker = { workspace = true }
 winssh-service = { workspace = true }
@@ -626,8 +563,6 @@ alacritty_terminal = { workspace = true }
 zmodem2 = { workspace = true }
 futures = { workspace = true }
 async-trait = { workspace = true }
-flate2 = { workspace = true }
-zip = { workspace = true }
 log = { workspace = true }
 env_logger = { workspace = true }
 russh = { workspace = true }
@@ -640,13 +575,10 @@ tokio-util = { workspace = true }
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-serde_yaml_ng = { workspace = true }
 sea-orm = { workspace = true }
 tokio = { workspace = true }
 dirs = { workspace = true }
 rand = { workspace = true }
-rig-agent = { workspace = true }
-rig-core = { workspace = true }
 rust-i18n = { workspace = true }
 sys-locale = { workspace = true }
 reqwest_dav = { workspace = true }
@@ -655,8 +587,6 @@ rustls-platform-verifier = { workspace = true }
 x509-cert = { workspace = true }
 rust-s3 = { workspace = true }
 reqwest-s3-tls = { workspace = true }
-aes-gcm = { workspace = true }
-pbkdf2 = { workspace = true }
 sha2 = { workspace = true }
 vnc-rs = { workspace = true }
 image = { workspace = true }
@@ -673,18 +603,16 @@ cidr = { workspace = true }
 strum = { workspace = true }
 percent-encoding = { workspace = true }
 bytes = { workspace = true }
-reqwest = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 aws-lc-rs = { workspace = true }
-winreg = { workspace = true }
 windows-sys = { workspace = true }
 
 [dev-dependencies]
-# 上层（服务层/助手/端口转发对话框）的测试要用 `winssh-ssh` 里那台进程内假
+# 上层（服务层/端口转发对话框）的测试要用 `winssh-ssh` 里那台进程内假
 # sshd（`ssh::exec::fake`），它门在 `test-support` 特性后面；这里点亮，正式构建不带。
 winssh-ssh = { workspace = true, features = ["test-support"] }
-# 同理：服务层/备份落点的测试要用 `winssh-webdav` 里那台回环假 WebDAV 服务器。
+# 同理：服务层测试要用 `winssh-webdav` 里那台回环假 WebDAV 服务器。
 winssh-webdav = { workspace = true, features = ["test-support"] }
 # 同理：zmodem 传输面板的测试要用 `winssh-terminal` 里那个离线“收件箱”
 # （`take_sent_by_test`）验协议方向。
@@ -696,11 +624,6 @@ winssh-service = { workspace = true, features = ["test-support"] }
 # 套自己，编译期看不出来，跑起来是栈溢出。门面 crate 的 `test-support` 转开的就是
 # `gpui/test-support`，`#[gpui_kit::test]` 与 `TestAppContext` 由它带出来。
 gpui-kit = { workspace = true, features = ["test-support"] }
-
-# 假服务器要自己解一遍客户端 Provide 出去的 zlib 流（扩展剪贴板的正文），
-# 才验得出"中文真从这条路上走过去了"。和 `vnc-rs` 用的同一份实现，
-# 本来就在依赖树里，多不了多少编译量。
-flate2 = { workspace = true }
 
 # 剪贴板要的东西 `vnc-rs` 自己不做：扩展剪贴板（RealVNC / TigerVNC / noVNC 的
 # 共同扩展，伪编码 0xc0a1e5ce，UTF-8 + zlib）的消息编解码，以及经典正文按字节
@@ -772,3 +695,14 @@ gpui-pre-linux = { path = "vendor/gpui-pre-linux" }
 # 这个，而不是逻辑本身。
 [profile.dev.package."*"]
 opt-level = 3
+# 依赖不带调试信息：每轮链接少写一大坨行号/类型表，编译与链接都省。
+# shortcut: 单步跟进 gpui/依赖代码时没有行号，要调依赖就把这行去掉重建一次。
+debug = false
+
+# Thin LTO 与单 codegen unit 让 release 链接阶段跨 crate 去重/内联；
+# 去除符号表可缩小可执行文件。保持 opt-level=3，不以牺牲运行时性能换体积。
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

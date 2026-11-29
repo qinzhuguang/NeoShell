@@ -23,7 +23,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _,
+    ActiveTheme as _, Icon, IconName, IconNamed as _, Sizable as _, StyledExt as _,
     button::{Button, ButtonCustomVariant, ButtonVariants as _},
     h_flex,
     menu::ContextMenuExt as _,
@@ -32,7 +32,7 @@ use gpui_kit::component::{
 use gpui_kit::{
     App, ClickEvent, ElementId, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, transparent_black,
+    img, prelude::FluentBuilder as _, px, transparent_black,
 };
 use rust_i18n::t;
 
@@ -282,16 +282,17 @@ impl HostCard {
                     // 哪台是哪一家；名字仍旧跟着，同一家的标识缩到 12px
                     // 之后彼此并不总是分得开。
                     .when(!platform.is_empty(), |this| {
+                        // 走 img() 而不是 Icon —— Icon 把 svg 压成单色蒙版，
+                        // 双色徽标（Ubuntu、macOS 的圆底 + 白字形）会糊成实心圆。
                         this.child(
-                            Icon::new(OsIcon::from_platform(&self.host.platform))
-                                .with_size(PLATFORM_ICON)
+                            img(OsIcon::from_platform(&self.host.platform).path())
+                                .size(PLATFORM_ICON)
                                 .flex_shrink_0()
                                 // 不垫偏移，和右边延迟点一样交给 items_center。
                                 // 早前名字用的 "monospace" 是假族名，回退到比例
                                 // 字体后字形偏上，才手补了 3px 垫高；现在名字
                                 // 走主题等宽族，字形在行盒里居中，那笔补偿反而
                                 // 把商标顶得比字高一截。
-                                .text_color(palette::idle(cx).opacity(0.7)),
                         )
                         .child(
                             div()

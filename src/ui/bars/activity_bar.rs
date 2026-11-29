@@ -22,11 +22,7 @@ use gpui_kit::{
     RenderOnce, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::ui::{
-    menus::{SettingsMenu, SettingsMenuAction},
-    theme::palette,
-    views::SidebarView,
-};
+use crate::ui::{theme::palette, views::SidebarView};
 use rust_i18n::t;
 
 /// 活动栏宽度。固定值：图标是等宽的，随内容伸缩只会让全局导航不稳定。
@@ -60,10 +56,6 @@ pub enum ActivityAction {
 }
 
 impl ActivityAction {
-    /// 自上而下的排列顺序。底部如今只剩设置（由专门的菜单组件负责），
-    /// 所以这一组是空的 —— AI 助手已搬去右活动栏，不再占左栏底部。
-    pub const ALL: [ActivityAction; 0] = [];
-
     pub fn id(&self) -> &'static str {
         match self {
             Self::Settings => "settings",
@@ -86,7 +78,6 @@ impl ActivityAction {
 
 type ViewHandler = Rc<dyn Fn(&SidebarView, &mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&ActivityAction, &mut Window, &mut App)>;
-type VaultHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 
 /// 固定在窗口左侧的活动栏。
 #[derive(IntoElement)]
@@ -94,9 +85,6 @@ pub struct ActivityBar {
     active: SidebarView,
     on_select: Option<ViewHandler>,
     on_action: Option<ActionHandler>,
-    on_open_vault: Option<VaultHandler>,
-    /// 弹可信主机管理弹窗，与 [`Self::on_open_vault`] 同形状（无参事件）。
-    on_open_trusted_hosts: Option<VaultHandler>,
 }
 
 impl ActivityBar {
@@ -105,8 +93,6 @@ impl ActivityBar {
             active,
             on_select: None,
             on_action: None,
-            on_open_vault: None,
-            on_open_trusted_hosts: None,
         }
     }
 
@@ -125,21 +111,6 @@ impl ActivityBar {
         handler: impl Fn(&ActivityAction, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_action = Some(Rc::new(handler));
-        self
-    }
-
-    /// 打开密码库完整独立管理窗口。
-    pub fn on_open_vault(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
-        self.on_open_vault = Some(Rc::new(handler));
-        self
-    }
-
-    /// 打开可信主机管理弹窗。
-    pub fn on_open_trusted_hosts(
-        mut self,
-        handler: impl Fn(&(), &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_open_trusted_hosts = Some(Rc::new(handler));
         self
     }
 
@@ -183,35 +154,6 @@ impl ActivityBar {
             .on_click(move |_, window, cx| {
                 if let Some(on_action) = on_action.as_ref() {
                     on_action(&action, window, cx);
-                }
-            }),
-        )
-    }
-
-    fn render_settings_menu(&self, _cx: &App) -> impl IntoElement {
-        let on_action = self.on_action.clone();
-        let on_open_vault = self.on_open_vault.clone();
-        let on_open_trusted_hosts = self.on_open_trusted_hosts.clone();
-
-        slot(
-            None,
-            SettingsMenu::new("activity-bar-settings").on_action(move |action, window, cx| {
-                match action {
-                    SettingsMenuAction::Settings => {
-                        if let Some(on_action) = on_action.as_ref() {
-                            on_action(&ActivityAction::Settings, window, cx);
-                        }
-                    }
-                    SettingsMenuAction::Vault => {
-                        if let Some(on_open_vault) = on_open_vault.as_ref() {
-                            on_open_vault(&(), window, cx);
-                        }
-                    }
-                    SettingsMenuAction::TrustedHosts => {
-                        if let Some(on_open_trusted_hosts) = on_open_trusted_hosts.as_ref() {
-                            on_open_trusted_hosts(&(), window, cx);
-                        }
-                    }
                 }
             }),
         )
@@ -302,16 +244,11 @@ impl RenderOnce for ActivityBar {
             // 全栏宽的分隔线，是这条窄栏里唯一的线：它下面不再是“去哪儿”，
             // 而是“做什么”。两组之间的距离靠上面那块留白，不靠更多的线。
             .child(Separator::horizontal().color(cx.theme().sidebar_border))
+            // 设置不再套一层下拉菜单：这一颗点下去直接开设置窗口。
             .child(
-                v_flex()
+                div()
                     .pt(BAR_PADDING)
-                    .gap(PILL_GAP)
-                    .children(
-                        ActivityAction::ALL
-                            .into_iter()
-                            .map(|action| self.render_action(action, cx)),
-                    )
-                    .child(self.render_settings_menu(cx)),
+                    .child(self.render_action(ActivityAction::Settings, cx)),
             )
     }
 }

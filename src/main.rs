@@ -2,14 +2,11 @@
 
 // Windows 上 release 版走 GUI 子系统：双击 exe 不再带出一个控制台黑框。
 // debug 版留着控制台，`RUST_LOG` 的日志照旧打在那里。子进程那边各处已
-// 自带 `CREATE_NO_WINDOW`（`clash::runtime`、`terminal::wsl`、
+// 自带 `CREATE_NO_WINDOW`（`terminal::wsl`、
 // `local_file_service`），不靠继承父进程的控制台。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assets;
-mod assistant;
-mod backup;
-mod clash;
 mod command_history;
 mod credential;
 mod db;
@@ -67,41 +64,12 @@ fn main() {
     // 而不是在启动的第一行 panic 掉整个应用。
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
         .try_init();
-    // 卸载程序专用（见 scripts/win-installer.iss 的 KillRunningApp）：缩在托盘里
-    // 的那份只能强杀，强杀跳过了退出时还原系统代理那一步，而卸完就没有"下次
-    // 启动"替它收拾了 —— 注册表里的代理指着一个死掉的口，用户卸完就断网。
-    // 所以卸载器杀完之后拿这个参数再起一次：只跑那段收拾，不开窗、不碰库。
-    if std::env::args().nth(1).as_deref() == Some("--restore-system-proxy") {
-        if let Err(error) = clash::system_proxy::reconcile() {
-            log::warn!("复原系统代理失败：{error:#}");
-            std::process::exit(1);
-        }
-        return;
-    }
     // 在任何一条 TLS 连接之前：rustls 的两个后端都在图上，不先定一个默认的，
     // 不指名后端的 `ClientConfig::builder()` 会 panic（见 `src/tls.rs`）。
     tls::install_default_provider();
 
-    // “经 Clash 代理”那一档的入口查询：`winssh-proxy` 不认识 mihomo 实例，
-    // 这里把“此刻 Clash 实例的混合端口”登记进去（见 `proxy::set_clash_provider`）。
-    // 无捕获闭包，读的是 Clash 后端自己的全局状态；实例没在跑就是 `None`。
-    proxy::set_clash_provider(|| {
-        let state = clash::runtime::state();
-        match (&state.phase, state.mixed_port) {
-            (clash::Phase::Running, Some(port)) => Some(proxy::ProxyConfig {
-                // mihomo 的混合端口只绑回环，不要认证。
-                host: "127.0.0.1".into(),
-                port,
-                username: Default::default(),
-                password: Default::default(),
-            }),
-            _ => None,
-        }
-    });
-
     // 同一座数据目录只允许跑一份。已经在跑的那份会被唤到前面，这一份就地退出。
-    // 位置在这儿：`--restore-system-proxy` 那条卸载器专用的路已经走过了（它不该
-    // 被拦），而库、托盘、mihomo、系统代理这会儿都还没人碰。
+    // 此时库和托盘都还没人碰。
     // 互斥这套东西自己坏了（数据目录不存在、上不了锁）不拦启动 —— 宁可少一层
     // 保护，也不能让用户谁都开不了。
     let mut instance = match db::db_dir() {
@@ -134,6 +102,11 @@ fn main() {
         i18n::init();
         // 必须先初始化组件库，再注册应用自己的动作与快捷键。
         gpui_kit::init(cx);
+        // 保险箱主密钥放在系统凭据库里，开窗之前就位：之后所有凭据读写都要用它。
+        // 拿不到就别带一把解不开的保险箱继续跑（那样看起来是空的，实际是坏的）。
+        if let Err(error) = service::unlock_vault(cx) {
+            panic!("无法初始化保险箱主密钥（系统凭据库不可用）：{error:#}");
+        }
         // 国旗字体要在开窗前注册：`add_fonts` 得赶在第一帧文本排版之前，
         // 晚了那一帧就会按缺字形画。注册失败不拦启动 —— 代价只是国旗
         // 那几个字形回退成系统画法（字体见 `assets::FLAG_EMOJI_FONT`，
@@ -155,16 +128,6 @@ fn main() {
         // 界面字体的用户偏好这会儿才灌进缓存：赶在第一扇窗之前经主题写下去，
         // 没挑过就留着 ui::init 挑的平台默认（见 ui::theme::font）。
         ui::apply_font_preference(cx);
-        service::BackupService::start_scheduler();
-        // Clash 那一档动的是**用户的机器**（系统代理是整台机器一份的设置），
-        // 所以上一次要是没来得及收，得在开窗之前先收拾掉：上一次改的那份还
-        // 留在注册表里、而那个代理口已经没人听的话，用户此刻的网是断的
-        // （见 `clash::system_proxy::reconcile`）。
-        match clash::system_proxy::reconcile() {
-            Ok(Some(port)) => log::info!("已复原上一次留下的系统代理（127.0.0.1:{port}）"),
-            Ok(None) => {}
-            Err(error) => log::warn!("收拾上一次的系统代理失败：{error:#}"),
-        }
         cx.activate(true);
 
         let mut window_size = size(px(1440.), px(900.));
@@ -213,9 +176,6 @@ fn main() {
                 // 会走岔。
                 window.on_window_should_close(cx, tray::handle_close_request);
                 cx.on_release(|_, cx| {
-                    // 退出之前先把 mihomo 与系统代理收掉。这条路径上来不及等
-                    // 会话线程自己收尾，理由见 `clash::runtime::shutdown`。
-                    clash::runtime::shutdown();
                     cx.quit()
                 })
                 .detach();
@@ -249,61 +209,8 @@ fn main() {
             .update(cx, |_, window, cx| {
                 window.defer(cx, move |window, cx| {
                     window.focus(&focus_handle, cx);
-                    // 焦点落定之后再看一眼有没有新版本：早于这一帧弹窗的话，
-                    // 窗口本身还没画出来，弹层会挂在半路上。
-                    maybe_check_for_updates(cx);
                 });
             })
             .expect("设置初始焦点失败");
     });
-}
-
-/// 启动后的自动更新检查。
-///
-/// 只在正式版上做：`-dev` 构建（调试构建产出的版本号）自己就比任何正式版
-/// "低"，检查出来的永远是"有新版本"，只会打扰开发者。偏好里关掉了自动检查
-/// 时也不做 —— 用户仍然可以在设置里手动点"检查更新"。
-///
-/// 查出来的版本与"跳过此版本"一致时不弹窗；检查失败只记日志，不打扰用户
-/// （开机弹一句"检查更新失败"没有任何可操作的方向）。
-fn maybe_check_for_updates(cx: &mut gpui_kit::App) {
-    if !crate::service::UpdateService::checkable(env!("CARGO_PKG_VERSION")) {
-        return;
-    }
-    cx.spawn(async move |cx| {
-        // 先查一次，之后每 24 小时再查一次：长开着的窗口也会等到下一个版本。
-        // 关掉自动检查只影响"查不查"，不拆掉这个循环 —— 设置里重新打开时，
-        // 最多等一天就会恢复，不必重启应用。
-        loop {
-            let preferences = crate::service::update::global();
-            if preferences.auto_check_updates {
-                let result = crate::service::UpdateService
-                    .check(env!("CARGO_PKG_VERSION"))
-                    .await;
-                match result {
-                    Ok(Some(update)) => {
-                        // 跳过的是这个版本就不再打扰；出了更新的版本仍然会弹。
-                        if update.version != preferences.skipped_version {
-                            cx.update(|cx| {
-                                // 弹在哪个窗口：优先已经打开着的任一窗口
-                                // （用户可能正开着设置），没有就作罢。
-                                let Some(handle) = cx.windows().first().copied() else {
-                                    return;
-                                };
-                                _ = handle.update(cx, |_, window, cx| {
-                                    crate::ui::UpdateDialog::open(update, window, cx);
-                                });
-                            });
-                        }
-                    }
-                    Ok(None) => {}
-                    Err(error) => log::info!("检查更新失败：{error:#}"),
-                }
-            }
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(24 * 60 * 60))
-                .await;
-        }
-    })
-    .detach();
 }

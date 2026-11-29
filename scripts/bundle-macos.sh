@@ -33,8 +33,6 @@ chmod +x "${MACOS_DIR}/winssh-pro"
 #    （`Contents/Library/LaunchServices/`）—— `broker_binary_path` 在
 #    打包出来的 `.app` 里就是去那里找它。没编过 broker 也无所谓：
 #    应用自己会说"没找到 broker"。
-#    mihomo 内核不在这里摆 —— 订阅页会引导用户下载到用户数据目录
-#    （见 `src/clash/downloader.rs`），`clash::runtime::binary_path` 会去那里找。
 BROKER_BIN="target/${TARGET:+${TARGET}/}release/winssh-broker"
 LAUNCH_SERVICES_DIR="${CONTENTS_DIR}/Library/LaunchServices"
 if [[ -f "${BROKER_BIN}" ]]; then

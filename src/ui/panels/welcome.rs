@@ -5,29 +5,13 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     dock::{BasePanel, Panel, PanelEvent},
     h_flex,
-    kbd::Kbd,
     v_flex,
 };
 use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    Keystroke, ParentElement as _, Render, SharedString, Styled as _, Window, div, img, px,
+    ParentElement as _, Render, SharedString, Styled as _, Window, div, img, px,
 };
 use rust_i18n::t;
-
-/// 主快捷键提示。与 [`crate::ui::init`] 里注册的键位保持一致。
-///
-/// 是函数而不是 `const`：文案要查语言表，而语言到运行时才定下来。
-fn shortcuts() -> [(SharedString, &'static str); 2] {
-    #[cfg(target_os = "macos")]
-    let keys = ["cmd-b", "cmd-,"];
-    #[cfg(not(target_os = "macos"))]
-    let keys = ["ctrl-b", "ctrl-,"];
-
-    [
-        (t!("welcome.toggle_sidebar").into(), keys[0]),
-        (t!("welcome.open_settings").into(), keys[1]),
-    ]
-}
 
 pub struct WelcomePanel {
     focus_handle: FocusHandle,
@@ -95,7 +79,7 @@ impl Render for WelcomePanel {
                 v_flex()
                     .items_center()
                     .gap_3()
-                    .child(img("app-icon.png").size(px(88.)))
+                    .child(img("app-icon.png").size(px(144.)))
                     .child(div().text_2xl().font_bold().child("WinSSH Pro"))
                     .child(
                         div()
@@ -103,36 +87,6 @@ impl Render for WelcomePanel {
                             .text_color(cx.theme().muted_foreground)
                             .child(SharedString::from(t!("welcome.tagline"))),
                     ),
-            )
-            .child(
-                h_flex().gap_2().child(
-                    Button::new("browse-hosts")
-                        .primary()
-                        .icon(IconName::Network)
-                        .label(t!("welcome.browse_hosts"))
-                        .on_click(|_, _, _| {
-                            // 侧边栏默认展开，主机列表始终可见，这里不再需要 action
-                        }),
-                ),
-            )
-            .child(
-                v_flex()
-                    .gap_2()
-                    .children(shortcuts().into_iter().map(|(label, keys)| {
-                        h_flex()
-                            .w(px(280.))
-                            .justify_between()
-                            .items_center()
-                            .gap_4()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(label)
-                            .children(
-                                Keystroke::parse(keys)
-                                    .ok()
-                                    .map(|stroke| Kbd::new(stroke).appearance(true)),
-                            )
-                    })),
             )
     }
 }

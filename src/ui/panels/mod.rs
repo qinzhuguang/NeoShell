@@ -6,8 +6,6 @@
 //! 命名约定：进 Dock 的才叫 `*Panel`；侧边栏里那些不进 Dock 的组件叫 `*View`，
 //! 放在 [`crate::ui::sidebar`]。
 
-mod assistant;
-mod clash;
 mod docker_container;
 mod docker_node;
 mod docker_service;
@@ -26,8 +24,6 @@ mod vnc;
 mod webdav_host;
 mod welcome;
 
-pub use assistant::AssistantPanel;
-pub use clash::ClashPanel;
 pub use docker_container::DockerContainerPanel;
 pub use docker_node::DockerNodePanel;
 pub use docker_service::DockerServicePanel;
@@ -43,15 +39,11 @@ pub use sftp::{
 pub use sftp_host::DockedSftpPanel;
 // `SavedHandler` 只在 `panels` 内部用（`sftp.rs` 直接从 `super::sftp_editor` 取）；
 // `SaveFile` / `GoToLine` / `CloseGoToLine` 抬出去给 `crate::ui::init` 绑键。
-// `SftpEditorPanel` 本体只给测试要（智能助手验"切到编辑标签页时还认不认得出
-// 主机"），不在生产代码里露脸。
-#[cfg(test)]
-pub use sftp_editor::SftpEditorPanel;
 pub use sftp_editor::{CloseGoToLine, GoToLine, SaveFile};
 pub use terminal::{
-    ActiveCenterPanel, BackTab, CloseSearch, CopySelection, Find, PaneOrigin, PasteClipboard,
-    SessionEvent, SplitLayout, Tab, TerminalPane, TerminalPanel, ToggleForwards, ToggleHistory,
-    ToggleMonitor, ToggleSftp,
+    BackTab, CloseSearch, CopySelection, Find, PaneOrigin, PasteClipboard, SessionEvent,
+    SplitLayout, Tab, TerminalPane, TerminalPanel, ToggleForwards, ToggleHistory, ToggleMonitor,
+    ToggleSftp,
 };
 pub use vnc::VncPanel;
 pub use webdav_host::DockedWebdavPanel;

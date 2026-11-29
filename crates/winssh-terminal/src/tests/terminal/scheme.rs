@@ -43,7 +43,7 @@ fn the_foreground_is_legible_on_the_background() {
 /// 整段隐形，而不是"暗一点"。标准黑（索引 0）与高亮白（索引 15）不在此列：
 /// 深色方案上的黑、浅色方案上的白本来就该看不见，那是 ANSI 的老规矩。
 ///
-/// build.rs 收表时剔过一轮（falcon、solarized_dark），这一条守的是生成
+/// falcon 与 solarized_dark 在主题文件里校正过高亮黑，这一条守的是生成
 /// 出来的那张表 —— 主题文件再更新时先让测试红，别把隐形的放出去。
 #[test]
 fn bright_black_is_never_the_background() {
@@ -87,6 +87,13 @@ fn every_legacy_id_still_resolves() {
     }
 }
 
+#[test]
+fn corrected_upstream_schemes_are_available() {
+    for id in ["falcon", "solarized_dark"] {
+        assert!(find(id).is_some(), "{id} 应在修正高亮黑后可用");
+    }
+}
+
 /// 深色全排在浅色前面 —— build.rs 排的序，选择器按 [`is_light`] 分组时
 /// 指望它成立，两头得咬合。
 #[test]
@@ -114,7 +121,7 @@ fn an_unknown_id_falls_back_to_following_the_app_theme() {
     assert_eq!(decode("dracula"), "dracula");
     assert_eq!(decode("  dracula  "), "dracula", "两头的空白不算数");
     assert_eq!(decode(""), "");
-    assert_eq!(decode("solarized_dark"), "", "剔掉的方案");
+    assert_eq!(decode("msx"), "", "选区与底色无法区分的方案");
     // 别名收进来存的是上游 id，不是旧词 —— 库里从此只有一份拼法。
     assert_eq!(decode("one_dark_pro"), "one_dark");
 

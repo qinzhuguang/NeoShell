@@ -28,7 +28,7 @@ use crate::{
     host::{Host, HostGroup},
     ui::{
         theme::{AppIcon, palette},
-        views::{SessionTool, SidebarView},
+        views::SidebarView,
         workspace::{OpenSettingsWindow, OpenVaultWindow, ToggleSidebar},
     },
 };
@@ -60,8 +60,6 @@ pub enum CommandPaletteEvent {
     OpenHost(Host),
     /// 侧边栏切到这个视图。
     ShowView(SidebarView),
-    /// 右侧边栏切到这一块会话工具。
-    ShowTool(SessionTool),
     /// 新建一台主机。
     NewHost,
     /// 往保险箱里新建一条凭据。
@@ -342,13 +340,6 @@ fn action_commands() -> Vec<PaletteCommand> {
                 .icon(IconName::Maximize)
                 .keywords(["vault", "window", "password", "保险箱", "密码库", "窗口"])
                 .action(Box::new(OpenVaultWindow)),
-        ),
-        PaletteCommand::new(
-            CommandItem::new()
-                .label(SessionTool::Assistant.label())
-                .icon(AppIcon::Sparkles)
-                .keywords(["ai", "assistant", "copilot"]),
-            CommandPaletteEvent::ShowTool(SessionTool::Assistant),
         ),
         PaletteCommand::dispatching(
             CommandItem::new()

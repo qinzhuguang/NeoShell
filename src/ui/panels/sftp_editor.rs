@@ -20,12 +20,6 @@
 //! - **保存是整篇覆盖**。远端 SFTP 没有"局部改"，所以同一份文件开两个标签页各自保存会
 //!   互相覆盖（后存者赢）；这一点和以前"取消即丢弃"的对话框同级，先不做去重。
 //!
-//! **编辑标签页也绑着一台机器。** 从某台主机的 SFTP 栏里打开的文件，切到这个
-//! 标签页时智能助手的"当前会话"仍停在那一台 —— 它带着打开文件那一刻的
-//! [`SessionTarget`]（见 [`SftpEditorPanel::session_target`]）。FTP / S3 / WebDAV
-//! 那几档没有 SSH 连接可借，这一格是 `None`，助手在那种页面上按"没有服务器
-//! 标识"处理。
-
 use std::rc::Rc;
 
 use gpui_kit::component::{
@@ -49,7 +43,6 @@ use gpui_kit::{
     div, prelude::FluentBuilder as _, px, relative,
 };
 
-use crate::assistant::SessionTarget;
 use crate::ui::menus::{EditorEncodingMenu, TextEncoding};
 use crate::ui::theme::{AppIcon, palette};
 use rust_i18n::t;
@@ -107,9 +100,7 @@ fn can_reload(read: &Read, saving: bool) -> bool {
 /// 工具栏左端的服务器标识：这份文件所属主机的显示名与地址。
 ///
 /// 地址取 [`crate::host::Host::address`] 那一份（SSH 系是 `user@host[:port]`，
-/// S3 / WebDAV 是端点 URL）。和 [`SessionTarget`] 各管各的：那一条是智能助手
-/// 要的 SSH 通道，FTP / S3 / WebDAV 没有它 —— 标识只是"这份文件在哪台机器上"，
-/// 四种文件协议都画。
+/// S3 / WebDAV 是端点 URL）。
 #[derive(Clone)]
 pub struct ServerIdentity {
     pub name: SharedString,
@@ -119,7 +110,7 @@ pub struct ServerIdentity {
 /// 远端文本编辑标签页。
 pub struct SftpEditorPanel {
     /// 远端文件通道。`None` 只在测试的空壳（`new_detached`）里出现 ——
-    /// 那种面板不读也不写，只用来验助手认不认得出标签页绑着的主机。
+    /// 那种面板不读也不写，只用来验工具栏布局。
     service: Option<crate::service::FileService>,
     path: SharedString,
     name: SharedString,
@@ -151,10 +142,6 @@ pub struct SftpEditorPanel {
     dirty: bool,
     /// 上一次保存为什么没成。内容留在编辑器里，这行字挂在工具栏上，改了还能再存一次。
     save_error: Option<SharedString>,
-    /// 这份文件是从哪台 SSH 主机上打开的。从某台主机的 SFTP 栏里开的编辑页，
-    /// 照样是一块"绑着那台机器"的标签页 —— 切到它时智能助手的对话与会话都不该
-    /// 跟丢（见 [`crate::ui::panels::AssistantPanel`]）。
-    session: Option<SessionTarget>,
     on_saved: SavedHandler,
     /// 所在标签组。关闭按钮要通过它把自己摘掉 —— 面板不知道自己在布局树哪儿，只有标签组知道。
     group: Option<WeakEntity<TabGroup>>,
@@ -232,7 +219,6 @@ impl SftpEditorPanel {
         path: impl Into<SharedString>,
         name: impl Into<SharedString>,
         server: Option<ServerIdentity>,
-        session: Option<SessionTarget>,
         on_saved: SavedHandler,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -256,7 +242,6 @@ impl SftpEditorPanel {
             saving: false,
             dirty: false,
             save_error: None,
-            session,
             on_saved,
             group: None,
             host_tab: None,
@@ -268,12 +253,9 @@ impl SftpEditorPanel {
         this
     }
 
-    /// 只在测试里用：不读也不写的一具空壳，只带着"这份文件属于哪台机器"。
-    ///
-    /// 智能助手要验"切到文件编辑标签页时还认不认得出那台主机"，而真的编辑器
-    /// 要一条能用的文件服务 —— 那件事不该由这条判断负责。
+    /// 只在测试里用：不读也不写的一具空壳。
     #[cfg(test)]
-    pub(crate) fn new_detached(session: Option<SessionTarget>, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new_detached(cx: &mut Context<Self>) -> Self {
         Self {
             service: None,
             path: "/tmp/detached.conf".into(),
@@ -290,19 +272,12 @@ impl SftpEditorPanel {
             saving: false,
             dirty: false,
             save_error: None,
-            session,
             on_saved: Rc::new(|_, _| {}),
             group: None,
             host_tab: None,
             focus_handle: cx.focus_handle(),
             _change: None,
         }
-    }
-
-    /// 这个标签页绑着的那台机器。智能助手在它作为活动标签页时认这一条；
-    /// `None` 是"这一页没有服务器标识"。
-    pub fn session_target(&self) -> Option<SessionTarget> {
-        self.session.clone()
     }
 
     /// 从远端把这份文件的原始字节读回来。首次打开与"换编码时手上还没有字节"

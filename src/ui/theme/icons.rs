@@ -20,12 +20,12 @@ pub enum AppIcon {
     /// 所以自带一份 —— 收藏**列表**用的是它，收藏**状态**用的是
     /// `IconName::Star` / `StarFill`，两枚形状不同才分得开。
     Bookmark,
-    /// 大脑：智能助手输入行上的思考强度。组件库默认图标集没带这一枚。
-    Brain,
     /// 一头插头、一头裸线的线缆：串口协议的专属配置页，也是串口这一类。
     /// 组件库默认图标集没带这一枚（`Cable` 只在全量目录里，默认不内嵌，
     /// 取不到字节），所以自带一份。
     Cable,
+    /// 清空终端屏幕。
+    Clear,
     /// Docker 鲸鱼标：Docker 容器管理（右活动栏那一枚、详情标签页）。
     /// 用仓库自带的 `assets/icons/docker.svg`（填充式商标），不用组件库的集装箱。
     Docker,
@@ -74,9 +74,6 @@ pub enum AppIcon {
     Pencil,
     /// 首尾相接的两个箭头：重新列一次。组件库的 `Reload` 不存在，`LoaderCircle` 是转圈。
     RefreshCw,
-    /// 一条穿过两个端点的路径：Clash 订阅这一档 —— 流量从哪儿进、按什么规矩
-    /// 分流、从哪儿出去，画的就是这条路。组件库默认图标集没带这一枚。
-    Route,
     /// 双层机架：主机与会话。
     Server,
     /// 带感叹号的盾牌：主机密钥变更警告。和 [`Self::ShieldCheck`] 分开 ——
@@ -84,7 +81,7 @@ pub enum AppIcon {
     ShieldAlert,
     /// 打勾的盾牌：凭据保险箱。
     ShieldCheck,
-    /// 星芒：AI 助手，以及"生成一份新的"这类动作。
+    /// 星芒：生成类动作。
     Sparkles,
     /// 圆角到近乎圆的方块：停下正在跑的那一条。和 [`Self::Square`] 分开 ——
     /// 那个是分屏布局里的"一整格"，这个是播放器上的停止键。
@@ -109,8 +106,8 @@ impl IconNamed for AppIcon {
             Self::Activity => "icons/activity.svg",
             Self::Archive => "icons/archive.svg",
             Self::Bookmark => "icons/bookmark.svg",
-            Self::Brain => "icons/brain.svg",
             Self::Cable => "icons/cable.svg",
+            Self::Clear => "icons/clear.svg",
             Self::Docker => "icons/docker.svg",
             Self::Pause => "icons/pause.svg",
             Self::ArrowDown => "icons/arrow-down.svg",
@@ -133,7 +130,6 @@ impl IconNamed for AppIcon {
             Self::Monitor => "icons/monitor.svg",
             Self::Pencil => "icons/pencil.svg",
             Self::RefreshCw => "icons/refresh-cw.svg",
-            Self::Route => "icons/route.svg",
             Self::Server => "icons/server.svg",
             Self::ShieldAlert => "icons/shield-alert.svg",
             Self::ShieldCheck => "icons/shield-check.svg",
@@ -153,10 +149,14 @@ impl IconNamed for AppIcon {
 /// 操作系统的标识，画在主机卡片的平台标签里。
 ///
 /// 这一组**不是** Lucide：Lucide 不做商标，各发行版的标志只有各家自己有。
-/// 用的是 Simple Icons 那一份（CC0），实心单色、同一个 24 见方的画布，
-/// 缩到 12px 还认得出来 —— 这正是它要干的事：一眼看出这台是什么系统。
+/// 用的是各发行版的彩色徽标（圆底 + 白字形的双色画法常见），缩到 12px
+/// 还认得出来 —— 这正是它要干的事：一眼看出这台是什么系统。
 /// 上面那套线条图标是界面动作的符号，两者本来就是两类东西，所以分开放
 /// （`assets/icons/os/`），也不要拿这两套的画法互相要求。
+///
+/// **取用走 `img(path)`，不能走 `Icon`：`Icon` 把 svg 渲成单色蒙版再上色
+/// （`render_alpha_mask` → `MonochromeSprite`），双色徽标的两层会并成一个
+/// 实心圆**（Ubuntu、macOS 正是这种）。单色剪影想跟着主题上色才用 `Icon`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OsIcon {
     Alpine,

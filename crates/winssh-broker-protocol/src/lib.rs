@@ -5,7 +5,7 @@
 //! GUI 侧靠内部通道分发事件、在那边等结果，管道两端各自的读任务因此永远
 //! 在排水，不会互相等死（背压的讲究见 `src/bin/broker.rs` 模块文档）。
 //!
-//! 这是一份独立的 lib crate，GUI 那半（`winssh-clash`）与提权那个独立 bin
+//! 这是一份独立的 lib crate，GUI 那半（`winssh-broker-client`）与提权那个独立 bin
 //! （`winssh-broker`）都依赖它 —— bin 要尽量小，所以这里**只用** std 与 serde：
 //! 不碰 gpui、不用 `t!`（rust_i18n 的宏只在使用它的 crate root 上生成）。
 //! 要说给用户听的话由 broker 装进 [`Event::Error`] 原文送回来，GUI 侧再翻。
@@ -18,19 +18,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-/// broker 认的那几个程序名。它跑在管理员权限下，**只**替 GUI 拉这几个
-/// 内核——"帮我把任意 exe 提权跑起来"那种指令必须在这层就死掉
-/// （Clash Verge 出过同类的提权漏洞，见其 issue #3428）。
-///
-/// * [`KERNEL_EXE`]：Clash 的 mihomo；
-/// * [`EASYTIER_HOST_EXE`]：EasyTier 的提权 host（`winssh-easytier-host`，
-///   本体是 `src/bin/easytier_host.rs`），虚拟网卡那一档整张网都在它里面跑，
-///   好让建网卡、配地址、加路由都拿得到管理员权限。
-#[cfg(windows)]
-pub const KERNEL_EXE: &str = "mihomo.exe";
-#[cfg(not(windows))]
-pub const KERNEL_EXE: &str = "mihomo";
-
+/// broker 只为 EasyTier 虚拟网卡启动提权 host，拒绝任意其他可执行文件。
 #[cfg(windows)]
 pub const EASYTIER_HOST_EXE: &str = "winssh-easytier-host.exe";
 #[cfg(not(windows))]
@@ -71,9 +59,8 @@ pub enum Event {
 /// 一条指令能不能执行。broker 在动手**之前**调用；GUI 侧组装指令时也可以
 /// 先过一遍，把错拦在弹 UAC 之前。
 ///
-/// 两条规矩：路径必须是绝对的（相对路径在 broker 的工作目录里没有意义，
-/// 还可能被人拿 `..\` 玩花样）；文件名必须恰好是 [`KERNEL_EXE`] 或
-/// [`EASYTIER_HOST_EXE`]（Windows 不分大小写）。
+/// 路径必须是绝对的（相对路径在 broker 的工作目录里没有意义，还可能被人拿
+/// `..\` 玩花样）；文件名必须恰好是 [`EASYTIER_HOST_EXE`]（Windows 不分大小写）。
 pub fn validate_start(exe: &str) -> Result<(), String> {
     let path = Path::new(exe);
     if !path.is_absolute() {
@@ -83,11 +70,11 @@ pub fn validate_start(exe: &str) -> Result<(), String> {
         .file_name()
         .map(|name| name.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if name == KERNEL_EXE.to_lowercase() || name == EASYTIER_HOST_EXE.to_lowercase() {
+    if name == EASYTIER_HOST_EXE.to_lowercase() {
         return Ok(());
     }
     Err(format!(
-        "refusing to launch {exe:?}: only {KERNEL_EXE} / {EASYTIER_HOST_EXE} are allowed"
+        "refusing to launch {exe:?}: only {EASYTIER_HOST_EXE} is allowed"
     ))
 }
 

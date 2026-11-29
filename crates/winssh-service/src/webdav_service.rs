@@ -42,8 +42,7 @@ use super::sftp_service::{
     TransferHandle, TransferJob,
 };
 use crate::sftp::{FileEntry, FileKind, TransferChild, path};
-use crate::webdav::client::{WebdavClient, describe, home_within, is_not_found};
-use crate::webdav::store::WebdavEntry;
+use crate::webdav::client::{WebdavClient, WebdavEntry, describe, home_within, is_not_found};
 use crate::webdav::AuthMode;
 
 /// 一台 WebDAV 主机的服务入口。廉价克隆（`WebdavClient` 内部是 `Arc`）。

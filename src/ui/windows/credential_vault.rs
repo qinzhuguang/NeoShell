@@ -274,11 +274,11 @@ impl CredentialVaultWindow {
 
     /// 标题旁边那颗徽章。
     ///
-    /// 原型上印的是"AES-256 加密保护"，这里印的是实话：库文件里存的是明文
-    /// （见 `vault.storage_note`）。一颗说谎的安全徽章比没有徽章坏得多 ——
-    /// 用户会照着它决定要不要把生产 root 密码放进来。
+    /// 秘密列用 AES-256-GCM 落库，主密钥在系统凭据库里（见
+    /// `winssh_service::credential_crypto`）；导出的 JSON 备份仍是明文，
+    /// 那一档另行提醒。
     fn render_storage_badge(&self, cx: &App) -> impl IntoElement {
-        let tone = palette::amber();
+        let tone = palette::teal();
         div()
             .flex_shrink_0()
             .px_1p5()

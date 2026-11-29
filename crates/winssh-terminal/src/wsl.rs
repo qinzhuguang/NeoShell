@@ -36,7 +36,7 @@ pub fn probe_distros() -> Vec<String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
-        // 与 clash::runtime、local_file_service 同一处讲究：探个列表而已，
+        // 与其他子进程调用同一处讲究：探个列表而已，
         // 别让控制台黑框闪一下。
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);

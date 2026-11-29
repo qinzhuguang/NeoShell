@@ -68,7 +68,7 @@
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
-        let editor = cx.update(|_, cx| cx.new(|cx| SftpEditorPanel::new_detached(None, cx)));
+        let editor = cx.update(|_, cx| cx.new(|cx| SftpEditorPanel::new_detached(cx)));
         let editor_id = PanelId::from(editor.entity_id());
         cx.update(|window, cx| {
             open_after_host(
@@ -142,7 +142,7 @@
         let (root, cx) = cx.add_window_view(|window, cx| {
             use gpui_kit::AppContext as _;
             let editor = cx.new(|cx| {
-                let mut editor = SftpEditorPanel::new_detached(None, cx);
+                let mut editor = SftpEditorPanel::new_detached(cx);
                 editor.server = server;
                 editor
             });

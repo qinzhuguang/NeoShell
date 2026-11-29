@@ -12,6 +12,7 @@
             AppIcon::Archive.path(),
             AppIcon::Bookmark.path(),
             AppIcon::Cable.path(),
+            AppIcon::Clear.path(),
             AppIcon::Columns2.path(),
             AppIcon::Rows2.path(),
             AppIcon::Grid2x2.path(),
@@ -58,8 +59,10 @@
                 .load(&path)
                 .unwrap_or_else(|error| panic!("{path} 读不出来：{error}"))
                 .unwrap_or_else(|| panic!("{path} 没有登记进 crate::assets::OWNED"));
+            // 整份里得有 `<svg` —— 开头可能隔着 XML 声明与 DOCTYPE
+            //（`assets/icons/os/` 那批图标库导出的文件都带，pencil 也是）。
             assert!(
-                bytes.starts_with(b"<svg"),
+                bytes.windows(4).any(|window| window == b"<svg"),
                 "{path} 不像一个 svg：{:?}",
                 &bytes[..bytes.len().min(16)]
             );

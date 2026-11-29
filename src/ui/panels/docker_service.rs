@@ -1,6 +1,6 @@
 //! Swarm 服务详情标签页（Dock 面板）：概览 / 任务 / 日志三段。
 //!
-//! 由右栏 Docker 页服务段点行打开，带 host_tab 会话标识（右栏/助手认回宿主）。
+//! 由右栏 Docker 页服务段点行打开，带 host_tab 会话标识以认回宿主。
 //! 扩缩容走 [`DockerScaleDialog`]；删除二次确认。日志流复用容器日志那套
 //! （service_logs 同 LogsOptions），切走即断。
 

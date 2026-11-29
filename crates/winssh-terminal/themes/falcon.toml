@@ -23,7 +23,8 @@ white   = '#b4b4b9'
 
 # Bright colors
 [colors.bright]
-black   = '#020221'
+# WinSSH Pro: keep ANSI bright black visible over the primary background.
+black   = '#767676'
 red     = '#ff8e78'
 green   = '#b1bf75'
 yellow  = '#ffd392'

@@ -194,36 +194,6 @@
         });
     }
 
-    /// 数据备份与同步配置走的是独立的一行，读写与出厂档都要成立，缓存同步更新。
-    #[test]
-    fn the_backup_config_round_trips_into_its_own_row() {
-        db::runtime().block_on(async {
-            let service = SettingService::in_memory().await.unwrap();
-            let default_cfg = BackupConfig::default();
-            assert_eq!(
-                service.load_backup_config().await.unwrap(),
-                default_cfg,
-                "没写过就是默认关闭状态"
-            );
-
-            let mut custom_cfg = default_cfg.clone();
-            custom_cfg.enabled = true;
-            custom_cfg.protocol = crate::backup::BackupProtocol::S3;
-            custom_cfg.interval_mins = 120;
-            custom_cfg.retention_count = 5;
-            custom_cfg.encrypt = true;
-            custom_cfg.password = "secret_pass123".to_string();
-            custom_cfg.s3.bucket = "my-test-bucket".to_string();
-
-            service
-                .save_backup_config(custom_cfg.clone())
-                .await
-                .unwrap();
-            assert_eq!(service.load_backup_config().await.unwrap(), custom_cfg);
-            assert_eq!(backup::global(), custom_cfg, "全局缓存同步更新");
-        });
-    }
-
     /// ZMODEM 偏好走的是独立的一行，读写、出厂档与缓存同步都要成立。
     #[test]
     fn the_zmodem_config_round_trips_into_its_own_row() {

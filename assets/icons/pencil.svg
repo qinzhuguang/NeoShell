@@ -1,14 +1,1 @@
-<svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    class="lucide lucide-pencil"
-><path
-        d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
-    /><path d="m15 5 4 4" /></svg>
+<?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg t="1795960279624" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="13395" width="24" height="24" xmlns:xlink="http://www.w3.org/1999/xlink"><path d="M422.4 601.6c6.4 6.4 12.8 12.8 25.6 12.8s19.2-6.4 25.6-6.4l480-486.4c0-6.4 6.4-19.2 6.4-25.6 0-6.4-6.4-19.2-6.4-25.6-12.8 0-19.2-6.4-25.6-6.4s-19.2 6.4-25.6 6.4l-480 486.4c-12.8 12.8-12.8 32 0 44.8zM928 332.8c-19.2 0-32 12.8-32 32v480c0 25.6-19.2 51.2-51.2 51.2H179.2c-32 0-51.2-25.6-51.2-51.2V179.2c0-32 19.2-51.2 51.2-51.2h454.4c19.2 0 32-12.8 32-32s-12.8-32-32-32H147.2C102.4 64 64 102.4 64 147.2v723.2c0 51.2 38.4 89.6 83.2 89.6h723.2c44.8 0 83.2-38.4 83.2-83.2v-512c6.4-19.2-6.4-32-25.6-32z" fill="#333333" p-id="13396"></path></svg>

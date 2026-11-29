@@ -47,7 +47,7 @@ impl SftpLaunchMode {
 }
 
 /// SSH 主机的 SFTP 开法。进 [`crate::host::HostDraft`]，在主机表单的
-/// "SFTP" 那一页里填；SFTP 面板、终端底部的 SFTP 栏与智能助手的传输共用这一份。
+/// "SFTP" 那一页里填；SFTP 面板与终端底部的 SFTP 栏共用这一份。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SftpSettings {

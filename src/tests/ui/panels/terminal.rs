@@ -525,20 +525,6 @@
         assert!(!Source::Local.over_ssh(), "本机 shell 不该有那三颗按钮");
     }
 
-    /// 没有 SSH 连接的会话对智能助手是不存在的。
-    ///
-    /// 助手唯一的工具是"在这条连接上另开一条 exec 通道"，本机 shell 没有
-    /// 连接可借。这条守的是那道结构上的门：不是提示词里说它不该碰本机，
-    /// 而是它压根拿不到本机这一条。
-    #[gpui_kit::test]
-    fn a_session_without_ssh_is_invisible_to_the_assistant(cx: &mut gpui_kit::TestAppContext) {
-        let (panel, cx) = draw_panel(cx);
-        panel.read_with(cx, |panel, cx| {
-            assert!(panel.ssh.is_none(), "这个壳本来就没有 SSH 连接");
-            assert!(panel.session_target(cx).is_none(), "没有连接却译得出目标");
-        });
-    }
-
     /// 中心区里那条活动会话找得到。
     ///
     /// 侧边栏的命令片段全靠这一趟：`active_in` 要走一遍 Dock 的布局树，

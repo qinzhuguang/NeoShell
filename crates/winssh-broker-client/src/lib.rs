@@ -5,10 +5,9 @@
 //! Linux 是 systemd 单元），之后内核由它代拉代管，两边只有一条进程间
 //! 管道（NDJSON，协议在 [`winssh_broker_protocol`]）。GUI 自己留在用户态。
 //!
-//! 这一份客户端被两处共用：Clash 的 runtime 用它代拉 mihomo，EasyTier 的会话
-//! 用它代拉提权 host（`winssh-easytier-host.exe`，见 `winssh-easytier` 的
-//! `host` 模块）。两条内核各占**一条自己的连接**，broker 按连接收尸，谁也
-//! 不会因为另一条连接进来而被顶掉。
+//! EasyTier 会话用它代拉提权 host（`winssh-easytier-host.exe`，见
+//! `winssh-easytier` 的 `host` 模块）。每条会话各占**一条自己的连接**，
+//! broker 按连接收尾，互不影响。
 //!
 //! 三条平台是**同一个模型**：一个装进系统服务管理器的常驻助手（macOS 的
 //! launchd 守护、Windows 的 SCM 服务、Linux 的 systemd 单元），GUI 与它
@@ -16,7 +15,7 @@
 //!
 //! ## macOS 这边的做法
 //!
-//! 第一次拨 TUN 时干两件事，之后就不再弹授权框：
+//! 第一次拨 EasyTier TUN 时干两件事，之后就不再弹授权框：
 //!
 //! 1. 用 `osascript … with administrator privileges`（**只此一次**，正文只是
 //!    一个 `/bin/sh` 单行命令，由 sh 去谈特权，不是 AppleScript 自己）跑到
@@ -34,7 +33,7 @@
 //!
 //! ## Windows 这边的做法
 //!
-//! 第一次拨 TUN 时弹**一次** UAC（`ShellExecuteExW(runas)` 拉起 broker 自己
+//! 第一次拨 EasyTier TUN 时弹**一次** UAC（`ShellExecuteExW(runas)` 拉起 broker 自己
 //! 跑 `--install-service`）：把 broker 注册成 SCM 服务 `WinSSHProBroker`
 //! （LocalSystem、随失败自动重启），binPath 指向 exe 旁边那份。之后所有
 //! `spawn` 都直连固定命名管道 `\\.\pipe\winssh-broker`。
@@ -42,7 +41,7 @@
 //! 正身核对在服务端：每条新连接拿 `GetNamedPipeClientProcessId` 的 pid 去
 //! `QueryFullProcessImageNameW`，只放行正身是 `winssh-pro.exe`（或带
 //! ` (<n>)` 版本后缀的它）的客户端；不是立刻断开。管道是固定公共名，这只
-//! 是其中一道闸——`validate_start`（只放 mihomo 与 EasyTier host）一直在。
+//! 是其中一道闸——`validate_start`（只放 EasyTier host）一直在。
 //!
 //! ## Linux 这边的做法
 //!
@@ -61,7 +60,7 @@
 // 面向用户的错误文案走多语言查表，`t!` 展开成本 crate 的 `_rust_i18n_t!`；
 // `../../locales` 相对本 crate 的 CARGO_MANIFEST_DIR 指回仓库根那一份 locales/。
 rust_i18n::i18n!("../../locales", fallback = "en");
-// 与 winssh-clash 那边同一个讲究：把语言表记进 dep-info，只改文案时才会重编。
+// 把语言表记进 dep-info，只改文案时才会重编。
 const _: &str = include_str!("../../../locales/app.yml");
 
 use std::path::PathBuf;
@@ -116,27 +115,13 @@ impl std::fmt::Display for ElevationCancelled {
 
 impl std::error::Error for ElevationCancelled {}
 
-/// helper 装没装。**installed** 是用户视角的布尔（两个文件都在才算装
-/// 了）；两个 `*_present` 是给排障的细分（一个在一个不在算装坏了，
-/// 用户在设置面板里该看到"装着，但残缺，重装"那种提示）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HelperStatus {
-    /// 装好了（plist + 二进制都在）。
-    pub installed: bool,
-    /// plist 在不在。
-    pub plist_present: bool,
-    /// 二进制在不在。
-    pub binary_present: bool,
-}
-
 /// 内核退出的回执。`code` 是退出码；拿不到（被终止的进程常拿不到）是 `None`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExitInfo {
     pub code: Option<i32>,
 }
 
-/// 这个应用自己是不是已经跑在管理员权限下。是的话根本不用 broker ——
-/// 直接拉起来的 mihomo 就能建网卡（`runtime` 的 `SetTun` 走老路）。
+/// 这个应用自己是不是已经跑在管理员权限下。已提权时 EasyTier TUN 不必再经 broker。
 pub fn app_elevated() -> bool {
     static ELEVATED: LazyLock<bool> = LazyLock::new(detect_elevated);
     *ELEVATED
@@ -172,7 +157,7 @@ pub fn broker_binary_path() -> Result<PathBuf> {
             }
         }
     }
-    bail!(t!("clash.runtime.broker_missing"))
+    bail!(t!("broker.runtime.broker_missing"))
 }
 
 /// 弹授权框把永驻 helper 装好（macOS / Linux），或者经 UAC 把 broker 拉起
@@ -185,8 +170,8 @@ pub fn broker_binary_path() -> Result<PathBuf> {
 /// 装好之后（launchd 守护起来、socket 通）就不会再弹授权框；后面所有
 /// `spawn` 调用都走"直连 socket"那一档。
 pub async fn spawn(on_log: impl Fn(String) + Send + Sync + 'static) -> Result<BrokerSession> {
-    // 同一进程里 Clash 与 EasyTier 可能几乎同时第一次拨 TUN。安装那一下
-    // 排个队，免得两边都去弹一次 UAC、各装一遍服务。
+    // 同一进程里的多个 EasyTier TUN 会话可能几乎同时首次连接。安装那一下
+    // 排个队，避免重复弹 UAC 或重复注册服务。
     static ENSURE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = ENSURE.lock().await;
     imp::ensure_running().await?;
@@ -194,29 +179,6 @@ pub async fn spawn(on_log: impl Fn(String) + Send + Sync + 'static) -> Result<Br
     imp::connect_with_retry()
         .await
         .map(|stream| BrokerSession::attach(stream, on_log))
-}
-
-/// helper 装没装。三个平台都问"系统服务在不在"：
-/// * **macOS**：plist + 二进制两个文件都在。
-/// * **Windows**：SCM 里能查到 `WinSSHProBroker`。查不到有两种：`ERROR_SERVICE_DOES_NOT_EXIST`
-///   （真的没装）与别的错（SCM 自己都开不了，多半是权限/系统问题）——
-///   两者都按"没装"算：装/卸按钮本来就要重试，`QueryServiceStatus` 那一下
-///   失败在界面上藏不住多久，不该为了一个无法操作的中间态造新文案。
-/// * **Linux**：还没接，永远回报"没装"。
-pub fn status() -> HelperStatus {
-    imp::status()
-}
-
-/// 同步版 helper 安装入口。**从 GPUI 那一边调用就用这个**——它不开 tokio
-/// 的工，GPUI 的 background executor 上跑得住。tokio 那一头（`runtime.rs`
-/// 的会话线程）走 [`spawn`] 那条 async 路。
-pub fn ensure_helper() -> Result<()> {
-    imp::ensure_running_blocking()
-}
-
-/// 同步版 helper 卸载入口。同 [`ensure_helper`]，不开 tokio 的工。
-pub fn remove_helper() -> Result<()> {
-    imp::uninstall_blocking()
 }
 
 // ---------- macOS 半边 ----------
@@ -250,145 +212,6 @@ mod imp {
             return Ok(());
         }
         install_via_osascript().await
-    }
-
-    /// 同步版的 [`ensure_running`]。给 GUI 那一头用：dialog 那格按钮的回调
-    /// 跑在 GPUI 自己的 executor 上，那里**没有 tokio reactor** —— 这个
-    /// 入口里不许 `tokio::spawn` / `tokio::time::sleep` / `UnixStream::connect`
-    /// （tokio 那套一律要 reactor）。同步是这里的工作模型：装一次就是几十秒
-    /// 的事，dialog 那边的进度格本来就是"按钮转圈"。
-    pub fn ensure_running_blocking() -> Result<()> {
-        if try_connect_blocking().is_ok() {
-            return Ok(());
-        }
-        install_via_osascript_blocking()?;
-        wait_for_helper_blocking()
-    }
-
-    /// 同步版 `try_connect`：上 std 的 UnixStream，配个超时防 launchd 卡住。
-    fn try_connect_blocking() -> std::io::Result<std::os::unix::net::UnixStream> {
-        std::os::unix::net::UnixStream::connect(SOCKET_PATH)
-    }
-
-    /// 同步版 `install_via_osascript`：osascript 同步跑，不需要 spawn_blocking。
-    fn install_via_osascript_blocking() -> Result<()> {
-        let exe = super::broker_binary_path()?;
-        let script = render_install_script(&exe);
-        let command = format!(
-            "do shell script \"{}\" with administrator privileges",
-            applescript_escape(&script)
-        );
-        let output = std::process::Command::new("osascript")
-            .arg("-e")
-            .arg(&command)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .context("osascript 没拉起来")?;
-        if output.status.success() {
-            return Ok(());
-        }
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if stderr.contains("User canceled") || stderr.contains("(-128)") {
-            return Err(anyhow!(super::ElevationCancelled));
-        }
-        bail!("装 helper 失败：{stderr}");
-    }
-
-    /// 同步版 `wait_for_helper`。轮询的是 std 的 UnixStream，睡的是
-    /// `std::thread::sleep` —— 这一线程本来就是 GUI 的 background executor
-    /// worker，睡它不碍事。
-    fn wait_for_helper_blocking() -> Result<()> {
-        let deadline = std::time::Instant::now() + CONNECT_TIMEOUT;
-        while std::time::Instant::now() < deadline {
-            if try_connect_blocking().is_ok() {
-                return Ok(());
-            }
-            std::thread::sleep(RECONNECT_INTERVAL);
-        }
-        let launchd_state = std::process::Command::new("launchctl")
-            .args(["print", &format!("system/{HELPER_LABEL}")])
-            .output()
-            .ok()
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-            .map(|s| truncate_lines(&s, 40));
-        let stderr_tail = std::fs::read_to_string("/tmp/net.winssh.pro.helper.err.log")
-            .ok()
-            .map(|s| truncate_lines(&s, 20));
-        let mut msg =
-            format!("helper 装好了，可 socket 没上线（{SOCKET_PATH}）。{CONNECT_TIMEOUT:?} 内");
-        if let Some(state) = launchd_state {
-            msg.push_str(&format!("\nlaunchd 状态：\n{state}"));
-        }
-        if let Some(tail) = stderr_tail {
-            msg.push_str(&format!("\nbroker 日志尾巴：\n{tail}"));
-        }
-        bail!(msg)
-    }
-
-    /// helper 现在装没装。一个轻探测器：plist 文件在不在 —— 比问 launchd
-    /// 快，也不用提权。装上但 launchd 还没把它拉起的状态也算"装了"，
-    /// 用户视角下就是"这台机器上有这个 helper"。
-    pub fn status() -> super::HelperStatus {
-        let plist = std::path::Path::new(HELPER_PLIST_PATH).exists();
-        let binary = std::path::Path::new(HELPER_BINARY_PATH).exists();
-        super::HelperStatus {
-            installed: plist && binary,
-            plist_present: plist,
-            binary_present: binary,
-        }
-    }
-
-    /// 卸：停掉守护、删 plist、删二进制。**会弹一次授权框**（osacript
-    /// 一次提权跑一段 sh）。
-    ///
-    /// 失败时错里那句是某一步的原因原文；前面步骤已经成功的话不算失败
-    /// （比如 bootout 已经把守护停了，删文件失败 —— 用户能自己手动清）。
-    ///
-    /// 接口给 **同步** 的 [`uninstall_blocking`]：GUI 那一边没 tokio 的就是
-    /// 它唯一调用方，所以不专门留一份 async —— 哪天真有人在 runtime 里
-    /// 要卸 helper，再加回来。
-    pub fn uninstall_blocking() -> Result<()> {
-        let script = render_uninstall_script();
-        let command = format!(
-            "do shell script \"{}\" with administrator privileges",
-            applescript_escape(&script)
-        );
-
-        let output = std::process::Command::new("osascript")
-            .arg("-e")
-            .arg(&command)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .context("osascript 没拉起来")?;
-
-        if output.status.success() {
-            return Ok(());
-        }
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if stderr.contains("User canceled") || stderr.contains("(-128)") {
-            return Err(anyhow!(ElevationCancelled));
-        }
-        bail!("卸 helper 失败：{stderr}");
-    }
-
-    /// 卸 helper 那段 shell。`bootout` / `unload` 都试一试，覆盖新老 macOS；
-    /// `rm -f` 在没文件时也是 success，所以这几步全用了 `|| true` 兜底。
-    fn render_uninstall_script() -> String {
-        let plist_quoted = shell_quote_for_script(HELPER_PLIST_PATH);
-        let binary_quoted = shell_quote_for_script(HELPER_BINARY_PATH);
-        let label_quoted = shell_quote_for_script(HELPER_LABEL);
-        let socket_quoted = shell_quote_for_script(SOCKET_PATH);
-        vec![
-            format!(
-                "launchctl bootout system/{label_quoted} 2>/dev/null || \
-                 launchctl unload {plist_quoted} 2>/dev/null || true"
-            ),
-            format!("rm -f {plist_quoted}"),
-            format!("rm -f {binary_quoted}"),
-            format!("rm -f {socket_quoted}"),
-            format!("rm -f /tmp/net.winssh.pro.helper.out.log /tmp/net.winssh.pro.helper.err.log"),
-        ]
-        .join(" && ")
     }
 
     /// 一次性装：弹一次授权框，写 plist，拷 helper，`launchctl load`。
@@ -667,21 +490,13 @@ mod broker_macos_tests;
 
 #[cfg(target_os = "linux")]
 mod imp {
-    use anyhow::{Context as _, Result, bail};
+    use anyhow::{Result, bail};
     use tokio::net::UnixStream;
 
     /// Linux 这半边没做完 —— systemd（`--unit-file` + `systemctl enable`）与
     /// macOS 的 launchd 完全同构，但这条路的代码还没写。今天的做法是保留
     /// 旧文案让 `SetTun` 直接报错，而不是造一份半成品。
     pub async fn ensure_running() -> Result<()> {
-        bail!("Linux 的 privileged helper 还没接")
-    }
-
-    pub fn ensure_running_blocking() -> Result<()> {
-        bail!("Linux 的 privileged helper 还没接")
-    }
-
-    pub fn uninstall_blocking() -> Result<()> {
         bail!("Linux 的 privileged helper 还没接")
     }
 
@@ -696,13 +511,6 @@ mod imp {
         }
     }
 
-    pub fn status() -> super::HelperStatus {
-        super::HelperStatus {
-            installed: false,
-            plist_present: false,
-            binary_present: false,
-        }
-    }
 }
 
 // ---------- Windows 半边 ----------
@@ -721,18 +529,13 @@ mod imp {
     use anyhow::{Context as _, Result, anyhow, bail};
     use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
     use windows_sys::Win32::Foundation::{
-        CloseHandle, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, GENERIC_READ,
-        GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+        CloseHandle, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, GetLastError, HANDLE, WAIT_OBJECT_0,
+        WAIT_TIMEOUT,
     };
     use windows_sys::Win32::Security::{
         GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
     };
-    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, OPEN_EXISTING};
     use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-    use windows_sys::Win32::System::Services::{
-        CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_MANAGER_CONNECT,
-        SERVICE_QUERY_STATUS, SERVICE_STATUS,
-    };
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, OpenProcessToken, WaitForSingleObject,
     };
@@ -744,10 +547,8 @@ mod imp {
         ElevationCancelled, INSTALL_EXIT_TIMEOUT, PIPE_CONNECT_TIMEOUT, PIPE_RECONNECT_INTERVAL,
     };
 
-    // 管道路径与服务名与 broker 那边硬同步（整个 crate 只此一份）。改任何
-    // 一颗，两边必须跟着一起改，不然就是装得上连不上。
+    // 管道路径与 broker 那边硬同步。改动时两边必须跟着一起改。
     pub const PIPE_PATH: &str = r"\\.\pipe\winssh-broker";
-    pub const SERVICE_NAME: &str = "WinSSHProBroker";
 
     // ---------- ensure_running ----------
 
@@ -759,72 +560,6 @@ mod imp {
         }
         install_via_runas().await?;
         wait_for_service_ready().await
-    }
-
-    /// 同步版 [`ensure_running`]，GPUI background executor 用（那个线程上没
-    /// tokio reactor）。装就是 UAC 那一下，几十秒的事，用标准命名管道等就行。
-    pub fn ensure_running_blocking() -> Result<()> {
-        if try_connect_blocking(PIPE_CONNECT_TIMEOUT).is_ok() {
-            return Ok(());
-        }
-        let exe = super::broker_binary_path()?;
-        let handle = shell_execute_runas(&exe, "--install-service", "装 broker 服务")?;
-        let code = wait_process_exit_blocking(handle, INSTALL_EXIT_TIMEOUT)?;
-        if code != 0 {
-            let tail = read_log_tail();
-            bail!(
-                "broker 服务的安装进程退出了（退出码 {code}）。{}",
-                if tail.is_empty() {
-                    "日志没拿到更多线索。".to_owned()
-                } else {
-                    format!("日志尾巴：{tail}")
-                }
-            );
-        }
-        try_connect_blocking(PIPE_CONNECT_TIMEOUT)
-            .map(|_| ())
-            .context("服务装好了，可管道没上线")
-    }
-
-    // ---------- status / uninstall（GUI 设置面板那两颗按钮） ----------
-
-    /// 服务在不在 SCM 里。只问 SCM，不真连管道——用户要的是"装没装"，
-    /// 不是"现在通不通"。SCM 打不开（权限问题、系统坏了）按没装处理：
-    /// 装/卸按钮本来就要重试，不该为一个无法操作的中间态造文案。
-    pub fn status() -> super::HelperStatus {
-        let installed = service_exists();
-        super::HelperStatus {
-            installed,
-            plist_present: installed,
-            binary_present: installed,
-        }
-    }
-
-    fn service_exists() -> bool {
-        unsafe {
-            let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
-            if scm.is_null() {
-                return false;
-            }
-            let mut wide = to_wide(OsStr::new(SERVICE_NAME));
-            let service = OpenServiceW(scm, wide.as_mut_ptr(), SERVICE_QUERY_STATUS);
-            CloseServiceHandle(scm);
-            if service.is_null() {
-                return false;
-            }
-            let mut state: SERVICE_STATUS = std::mem::zeroed();
-            let ok = QueryServiceStatus(service, &mut state) != 0;
-            CloseServiceHandle(service);
-            ok
-        }
-    }
-
-    pub fn uninstall_blocking() -> Result<()> {
-        let exe = super::broker_binary_path()?;
-        let handle = shell_execute_runas(&exe, "--uninstall-service", "卸 broker 服务")?;
-        wait_process_exit_blocking(handle, INSTALL_EXIT_TIMEOUT)
-            .map(|_| ())
-            .context("卸载 broker 服务")
     }
 
     // ---------- 装：弹一次 UAC，让 broker 自己注册 ----------
@@ -968,45 +703,6 @@ mod imp {
                     tokio::time::sleep(PIPE_RECONNECT_INTERVAL).await;
                 }
             }
-        }
-    }
-
-    /// 同步地探一下管道通不通，通了立刻关掉。
-    ///
-    /// **不能用 tokio 的 `ClientOptions::open`**：它 `CreateFileW` 成功之后要把
-    /// 句柄注册进 mio 的 reactor，而这个入口是给 GPUI background executor 用的，
-    /// 那条线程上没有 tokio runtime，`NamedPipeClient::from_raw_handle` 会直接
-    /// panic（`there is no reactor running`）。以前撞不上，是因为 `CreateFileW`
-    /// 先被管道 SD 挡在 ACCESS_DENIED 上、根本没走到注册那步。这里下裸的
-    /// `CreateFileW`，要的访问位与 tokio 客户端一字不差（`GENERIC_READ |
-    /// GENERIC_WRITE`），所以"能不能连"的答案是同一个。
-    fn try_connect_blocking(timeout: std::time::Duration) -> Result<()> {
-        let deadline = std::time::Instant::now() + timeout;
-        let name_w = to_wide(OsStr::new(PIPE_PATH));
-        loop {
-            let handle = unsafe {
-                CreateFileW(
-                    name_w.as_ptr(),
-                    GENERIC_READ | GENERIC_WRITE,
-                    0,
-                    std::ptr::null(),
-                    OPEN_EXISTING,
-                    0,
-                    std::ptr::null_mut(),
-                )
-            };
-            if handle != INVALID_HANDLE_VALUE {
-                unsafe { CloseHandle(handle) };
-                return Ok(());
-            }
-            let error = std::io::Error::last_os_error();
-            if error.raw_os_error() != Some(ERROR_PIPE_BUSY as i32) {
-                return Err(error).context("连管道失败");
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(error).context("等管道有空实例超时");
-            }
-            std::thread::sleep(PIPE_RECONNECT_INTERVAL);
         }
     }
 

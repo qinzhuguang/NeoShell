@@ -3,7 +3,7 @@
 ; 由 `.github/workflows/release.yml` 在打完 release 二进制之后调起：
 ;   ISCC.exe /DAppVersion=<tag 去掉 v> /DArch=<Inno 的架构标识> /DArchLabel=<文件名里那段> /DSourceDir=<包目录> scripts\win-installer.iss
 ; 包目录里是 `winssh-pro.exe`、`winssh-broker.exe`、`winssh-easytier-host.exe`、
-; `wintun.dll` 四个文件，与前几次发版打的 `.tar.gz` 里那份逐字节相同 ——
+; `wintun.dll` 四个文件，与便携发布归档中的内容逐字节相同 ——
 ; 这里只负责摆位置、建快捷方式。
 ;
 ; 本脚本里所有相对路径都按**本脚本所在目录**（`scripts/`）解析，不是按
@@ -74,16 +74,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "inno-languages\ChineseSimplified.isl"
 
 [CustomMessages]
-english.BrokerServiceTask=Install the WinSSH Pro broker service (needed by Clash TUN mode and the EasyTier virtual NIC; avoids a UAC prompt on first use)
-chinesesimplified.BrokerServiceTask=安装 WinSSH Pro 提权服务（Clash 的 TUN 模式与 EasyTier 虚拟网卡要用；装上之后首次开启不再弹 UAC）
+english.BrokerServiceTask=Install the WinSSH Pro broker service (needed by the EasyTier virtual NIC; avoids a UAC prompt on first use)
+chinesesimplified.BrokerServiceTask=安装 WinSSH Pro 提权服务（EasyTier 虚拟网卡要用；装上之后首次开启不再弹 UAC）
 english.BrokerServiceGroup=System service:
 chinesesimplified.BrokerServiceGroup=系统服务：
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 ; 默认勾上：装机时安装程序本来就是管理员，顺手把 broker 注册成服务，用户第一次
-; 拨 TUN 时 GUI 直连管道就行（clash::broker::ensure_running 先试连、连不上才走
-; UAC），不再弹那一下。留成可取消的一项，给不用 Clash TUN、不想多一个常驻
+; 拨 EasyTier TUN 时 GUI 直连管道就行（broker client 先试连、连不上才走 UAC），
+; 不再弹那一下。留成可取消的一项，给不用 EasyTier TUN、不想多一个常驻
 ; LocalSystem 服务的用户；不勾的话行为和以前一样 —— 第一次拨 TUN 时再经 UAC 装。
 Name: "brokerservice"; Description: "{cm:BrokerServiceTask}"; GroupDescription: "{cm:BrokerServiceGroup}"
 
@@ -112,51 +112,36 @@ Filename: "{app}\winssh-broker.exe"; Parameters: "--install-service"; StatusMsg:
 ; 照原样拉起来，不替用户把它卸了。升级默认沿用上次的安装目录（UsePreviousAppDir），
 ; 新 exe 落在同一个路径，服务登记的 binPath 仍然有效。
 Filename: "{sys}\net.exe"; Parameters: "start {#BrokerService}"; Flags: runhidden waituntilterminated; Check: ShouldRestartBroker
-; 自动更新用 /SILENT 跑安装包：`skipifsilent` 会把这一条也跳掉，装完就
-; 没有进程了。改成"静默时也运行"，并由 `runasoriginaluser` 保证新进程以
-; 当前登录用户身份起 —— 安装包自己在提权，不加这个的话新应用会以管理员
-; 身份跑起来，配置目录也跟着变了。
+; 安装包退出后启动应用，并由 `runasoriginaluser` 保证新进程以当前登录用户
+; 身份起 —— 安装包自己在提权，不加这个的话新应用会以管理员身份跑起来，
+; 配置目录也跟着变了。
 Filename: "{app}\winssh-pro.exe"; Description: "{cm:LaunchProgram,WinSSH Pro}"; Flags: nowait postinstall runasoriginaluser
 
-; 不写 [UninstallRun]：卸载前那几步（结束程序、卸 broker 服务、还原系统代理）
+; 不写 [UninstallRun]：卸载前那几步（结束程序、卸 broker 服务）
 ; 有严格的先后，统一放在 [Code] 的 CurUninstallStepChanged 里按顺序跑。
 ;
 ; 不写 [UninstallDelete]：卸载只删我们装进去的那几个文件，空了的目录 Inno 自己收。
 ; 别图省事写 `filesandordirs {app}` —— 用户要是装进了 `D:\Tools` 这种本来就放着
 ; 别的东西的目录，那一条会把整个目录连带别人的文件一起删掉。
-; 用户数据（%APPDATA%\winssh-pro 下的配置、数据库、订阅页下载的 mihomo 内核）
+; 用户数据（%APPDATA%\winssh-pro 下的配置与数据库）
 ; 也一律不动：卸载不删库，重装回来主机和凭据都还在。
 
 [Code]
 var
   BrokerRunning: Boolean;
 
-// 卸载前的三步，**顺序不能换**，都在用户点头之后、删文件之前
+// 卸载前的两步，**顺序不能换**，都在用户点头之后、删文件之前
 // （CurUninstallStepChanged 的 usUninstall）。每一步失败都不拦卸载 ——
 // 退出码不看，能做多少做多少。
 //
 // 1. 结束还在跑的 GUI。关窗缩到托盘之后用户早就"关掉"了这个程序，可进程还在，
 //    exe 占着删不掉。只能强杀：不带 /F 的 taskkill 只是发 WM_CLOSE，而这程序
 //    收下关闭请求只会缩回托盘；Inno 的 Restart Manager 那一套对"不理会关闭
-//    请求"的程序同样使不上劲。`/T` 连子进程一起收 —— 非提权模式下 mihomo 是
-//    GUI 的子进程，漏了它就留下一个占着端口的孤儿内核。
+//    请求"的程序同样使不上劲。`/T` 连子进程一起收。
 //
 // 2. 卸 broker 服务。服务是常驻的 LocalSystem、开机自启，只卸文件不卸它，就留下
 //    一个开机就起、指向已删 exe 的服务。`--uninstall-service` 同步地先停再删，
-//    服务从没装过也返回成功。它停下的那一刻，broker 的 job object 连带收走提权
-//    模式的 mihomo —— 所以必须排在第 3 步之前。
-//
-// 3. 还原系统代理。正常退出时应用自己会还原（src/main.rs 的 cx.on_release），
-//    强杀跳过了这一步；平时有下次启动的 clash::system_proxy::reconcile 兜底，
-//    可卸完就没有下次了 —— 注册表里的代理指着死掉的口，用户卸完就断网。所以
-//    拿 `--restore-system-proxy` 再起一次主程序，只跑 reconcile 那一段。
-//    reconcile 看到代理口还有人在听就会"留给它"，所以前两步得先把 mihomo 全
-//    收干净，再稍等一下让端口真正释放。
-//
-//    限制：ExecAsOriginalUser 在卸载时不可用，这一步以卸载器的身份（管理员）跑。
-//    最常见的 UAC 场景（用户本人就是管理员、点"是"）下提权后还是同一个账户，
-//    HKCU 与 %APPDATA% 都对；要是标准用户输了别人的管理员密码来卸载，这一步
-//    找不到快照，什么也不做。
+//    服务从没装过也返回成功。
 procedure PrepareUninstall;
 var
   ResultCode: Integer;
@@ -164,9 +149,6 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM winssh-pro.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{app}\winssh-broker.exe'), '--uninstall-service',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(1000);
-  Exec(ExpandConstant('{app}\winssh-pro.exe'), '--restore-system-proxy',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 

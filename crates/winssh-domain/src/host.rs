@@ -363,8 +363,7 @@ pub struct Host {
     /// [`crate::settings::sftp::SftpSettings`]。
     ///
     /// 同样进 [`HostDraft`]：它只在走 SSH 的主机（[`HostKind::Ssh`] /
-    /// [`HostKind::Sftp`]）上有意义；SFTP 面板、终端底部的 SFTP 栏与智能助手的
-    /// 传输都按它开通道。
+    /// [`HostKind::Sftp`]）上有意义；SFTP 面板与终端底部的 SFTP 栏都按它开通道。
     pub sftp: crate::settings::sftp::SftpSettings,
     /// 终端配色方案 id：`dracula` 那样的一个词，空串是出厂档"跟随全局"
     /// （设置里挑的那一套）。认不出的 id 也按跟随全局处置。方案表在

@@ -1,17 +1,9 @@
-<svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Left Eye: Terminal Prompt Chevron (>) -->
-  <path d="M 8.5 9.5 L 19 16.5 L 8.5 23.5"
-        stroke="black"
-        stroke-width="3.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"/>
-
-  <!-- Right Eye: Terminal Cursor Pill (|) -->
-  <rect x="30" y="9.5" width="4.5" height="14" rx="2.25" fill="black"/>
-
-  <!-- Smile: Winking Prompt Arc -->
-  <path d="M 8.5 30 C 14 36.5 29.5 36.5 36 27.5"
-        stroke="black"
-        stroke-width="3.6"
-        stroke-linecap="round"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="44" height="44" viewBox="0 0 44 44" version="1.1">
+<g id="surface1">
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(9.019608%,14.117648%,23.137255%);fill-opacity:1;" d="M 4.8125 5.5 L 39.1875 5.5 C 41.019531 5.5 41.9375 6.417969 41.9375 8.25 L 41.9375 35.75 C 41.9375 37.582031 41.019531 38.5 39.1875 38.5 L 4.8125 38.5 C 2.980469 38.5 2.0625 37.582031 2.0625 35.75 L 2.0625 8.25 C 2.0625 6.417969 2.980469 5.5 4.8125 5.5 Z M 4.8125 5.5 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(14.509805%,38.82353%,92.156863%);fill-opacity:1;" d="M 4.8125 5.5 L 39.1875 5.5 C 41.019531 5.5 41.9375 6.417969 41.9375 8.25 L 41.9375 12.375 L 2.0625 12.375 L 2.0625 8.25 C 2.0625 6.417969 2.980469 5.5 4.8125 5.5 Z M 4.8125 5.5 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(29.019609%,87.058824%,50.196081%);fill-opacity:1;" d="M 8.765625 20.28125 C 8.308594 19.824219 8.308594 19.335938 8.765625 18.820312 C 9.222656 18.304688 9.738281 18.304688 10.3125 18.820312 L 15.8125 23.289062 C 16.386719 23.804688 16.386719 24.320312 15.8125 24.835938 L 10.3125 29.304688 C 9.738281 29.820312 9.222656 29.820312 8.765625 29.304688 C 8.308594 28.789062 8.308594 28.300781 8.765625 27.84375 L 13.320312 24.0625 Z M 8.765625 20.28125 "/>
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(98.431373%,74.901962%,14.117648%);fill-opacity:1;" d="M 20.625 27.5 L 27.5 27.5 C 28.417969 27.5 28.875 27.957031 28.875 28.875 C 28.875 29.792969 28.417969 30.25 27.5 30.25 L 20.625 30.25 C 19.707031 30.25 19.25 29.792969 19.25 28.875 C 19.25 27.957031 19.707031 27.5 20.625 27.5 Z M 20.625 27.5 "/>
+</g>
 </svg>

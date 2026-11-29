@@ -161,6 +161,27 @@
         });
     }
 
+    /// 库文件里只有密文，服务交回界面的仍是原来的秘密。
+    #[test]
+    fn secrets_are_ciphertext_in_db_and_plaintext_in_memory() {
+        db::runtime().block_on(async {
+            let service = service().await;
+            let saved = service.insert(key_draft("aws-rsa")).await.unwrap();
+            let rows = service.repo.load_all(&service.db).await.unwrap();
+            let row = rows
+                .iter()
+                .find(|row| row.id == saved.id.to_string())
+                .unwrap();
+            assert!(row.private_key.starts_with("enc:v1:"));
+            assert!(row.passphrase.starts_with("enc:v1:"));
+            assert!(!row.private_key.contains("OPENSSH"));
+
+            let loaded = service.load_all().await.unwrap();
+            assert_eq!(loaded[0].private_key.to_string(), KEY_TEXT);
+            assert_eq!(loaded[0].passphrase.to_string(), "hunter2");
+        });
+    }
+
     #[test]
     fn ids_survive_cjk_names() {
         let id = next_credential_id("生产环境");

@@ -20,6 +20,7 @@ use crate::{
     credential::{
         Credential, CredentialDraft, CredentialKind, KeyAlgorithm, decode_tags, encode_tags,
     },
+    credential_crypto::{decrypt, encrypt},
     db::{self, entities::credential},
     repository::CredentialRepository,
 };
@@ -67,7 +68,7 @@ impl CredentialService {
         let this = self.clone();
         db::run(async move {
             let rows = this.repo.load_all(&this.db).await?;
-            Ok(rows.into_iter().map(hydrate).collect())
+            rows.into_iter().map(hydrate).collect()
         })
         .await
     }
@@ -78,7 +79,7 @@ impl CredentialService {
         db::run(async move {
             let id = next_credential_id(&draft.name);
             let now = timestamp();
-            let mut model = active_model(&draft);
+            let mut model = active_model(&draft)?;
             model.id = Set(id.to_string());
             model.created_at = Set(now.clone());
             model.updated_at = Set(now.clone());
@@ -94,7 +95,7 @@ impl CredentialService {
         let id = id.to_owned();
         db::run(async move {
             let now = timestamp();
-            let mut model = active_model(&draft);
+            let mut model = active_model(&draft)?;
             model.id = Set(id.clone());
             // `NotSet` 的列不会进 UPDATE 语句：建档时间归插入那一次。
             model.created_at = ActiveValue::NotSet;
@@ -149,50 +150,51 @@ impl CredentialService {
     }
 }
 
-/// 一行数据翻成领域模型。
-fn hydrate(row: credential::Model) -> Credential {
-    Credential {
+/// 一行数据翻成领域模型。四个秘密列在库里是密文，这里解回明文给界面。
+fn hydrate(row: credential::Model) -> Result<Credential> {
+    Ok(Credential {
         id: row.id.into(),
         name: row.name.into(),
         kind: CredentialKind::from_str_or_default(&row.kind),
         category: row.category.into(),
         username: row.username.into(),
-        password: row.password.into(),
+        password: decrypt(&row.password)?.into(),
         algorithm: KeyAlgorithm::from_str_or_default(&row.algorithm),
         public_key: row.public_key.into(),
-        private_key: row.private_key.into(),
-        passphrase: row.passphrase.into(),
+        private_key: decrypt(&row.private_key)?.into(),
+        passphrase: decrypt(&row.passphrase)?.into(),
         fingerprint: row.fingerprint.into(),
-        token: row.token.into(),
+        token: decrypt(&row.token)?.into(),
         tags: decode_tags(&row.tags),
         notes: row.notes.into(),
         favorite: row.favorite,
         updated_at: row.updated_at.into(),
-    }
+    })
 }
 
 /// 一份草稿摊成待写的那几列。id 与时间戳由调用方按"插入还是更新"自己填。
-fn active_model(draft: &CredentialDraft) -> credential::ActiveModel {
+/// 秘密字段在这里就地加密，界面与领域层看到的始终是明文。
+fn active_model(draft: &CredentialDraft) -> Result<credential::ActiveModel> {
     let tags: Vec<SharedString> = draft.tags.iter().map(|tag| tag.clone().into()).collect();
-    credential::ActiveModel {
+    Ok(credential::ActiveModel {
         id: ActiveValue::NotSet,
         name: Set(draft.name.clone()),
         kind: Set(draft.kind.as_str().to_owned()),
         category: Set(draft.category.clone()),
         username: Set(draft.username.clone()),
-        password: Set(draft.password.clone()),
+        password: Set(encrypt(&draft.password)?),
         algorithm: Set(draft.algorithm.as_str().to_owned()),
         public_key: Set(draft.public_key.clone()),
-        private_key: Set(draft.private_key.clone()),
-        passphrase: Set(draft.passphrase.clone()),
+        private_key: Set(encrypt(&draft.private_key)?),
+        passphrase: Set(encrypt(&draft.passphrase)?),
         fingerprint: Set(draft.fingerprint.clone()),
-        token: Set(draft.token.clone()),
+        token: Set(encrypt(&draft.token)?),
         tags: Set(encode_tags(&tags)),
         notes: Set(draft.notes.clone()),
         favorite: Set(draft.favorite),
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::NotSet,
-    }
+    })
 }
 
 /// 刚写下去的那一份草稿加上 id 与时间戳，就是界面要的那条凭据 ——

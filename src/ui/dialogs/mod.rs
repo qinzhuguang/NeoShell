@@ -8,11 +8,7 @@
 //! 命令面板是例外：它常驻在 [`crate::ui::Workspace`] 上，`open()` 因此收的是
 //! 那个常驻实体，把结果通过 [`CommandPaletteEvent`] 发回去。
 
-mod app_update;
-mod backup_restore;
 mod cert_trust;
-mod clash_form;
-mod clash_tun_settings;
 mod command_palette;
 mod credential_form;
 mod docker_confirm;
@@ -22,7 +18,6 @@ mod docker_scale;
 mod forward_form;
 mod host_trust;
 mod key_generator;
-mod mihomo_download;
 mod password_generator;
 mod remote_copy;
 mod sftp_chmod;
@@ -32,13 +27,8 @@ mod snippet_params;
 mod sudo_password;
 mod zmodem_transfer;
 
-pub use app_update::UpdateDialog;
-pub use backup_restore::BackupRestoreDialog;
 pub use cert_trust::CertTrustDialog;
 
-pub use clash_form::{ClashFormDialog, ClashSavedHandler};
-#[allow(unused_imports)]
-pub use clash_tun_settings::{ClashTunSavedHandler, ClashTunSettingsDialog};
 pub use command_palette::{CommandPaletteDialog, CommandPaletteEvent};
 pub use credential_form::{CredentialFormDialog, CredentialSavedHandler};
 pub use docker_confirm::DockerConfirmDialog;
@@ -48,7 +38,6 @@ pub use docker_scale::DockerScaleDialog;
 pub use forward_form::{ForwardFormDialog, ForwardSavedHandler};
 pub use host_trust::{HostTrustDialog, TrustDecision, TrustDecisionHandler};
 pub use key_generator::KeyGeneratorDialog;
-pub use mihomo_download::MihomoDownloadDialog;
 pub use password_generator::PasswordGeneratorDialog;
 pub use remote_copy::{
     RemoteCopyChannel, RemoteCopyDialog, RemoteCopyHandler, RemoteCopyRequest, RemoteCopyTarget,

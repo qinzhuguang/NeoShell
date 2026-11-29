@@ -10,12 +10,10 @@
 // 别名，又不触发 unused_imports。）
 pub use winssh_domain::{
     command_history, credential, forward, host, session, snippet, tray, trusted_host, ui_font,
-    ui_theme, update,
+    ui_theme,
 };
 // `crate::vnc` / `crate::rdp` 在服务层只用作连接设置的编解码（都在领域的 settings 里）。
 pub use winssh_domain::settings::{rdp, vnc};
-pub use winssh_backup as backup;
-pub use winssh_clash as clash;
 pub use winssh_db as db;
 pub use winssh_desktop as desktop;
 pub use winssh_docker as docker;
@@ -35,8 +33,6 @@ pub use winssh_telnet as telnet;
 pub use winssh_terminal as terminal;
 pub use winssh_webdav as webdav;
 pub use winssh_zmodem as zmodem;
-pub use winssh_updater as updater;
-use winssh_assistant as assistant;
 
 // 面向用户的文案走多语言查表，`t!` 展开成本 crate 的 `_rust_i18n_t!`；
 // `../../locales` 相对本 crate 的 CARGO_MANIFEST_DIR 指回仓库根。
@@ -46,11 +42,8 @@ rust_i18n::i18n!("../../locales", fallback = "en");
 // 加了文件就照样补一行。没人引用的 const 不进二进制。
 const _: &str = include_str!("../../../locales/app.yml");
 
-pub mod assistant_service;
-pub mod assistant_transfer;
-pub mod backup_service;
-pub mod clash_subscription_service;
 pub mod command_history_service;
+pub mod credential_crypto;
 pub mod credential_service;
 pub mod docker_service;
 pub mod file_service;
@@ -68,15 +61,11 @@ pub mod sudo_auth;
 pub mod ssh_service;
 pub mod telnet_service;
 pub mod trusted_host_service;
-pub mod update_service;
 pub mod webdav_service;
 pub mod wsl_file_service;
 
-pub use assistant_service::AssistantService;
-pub use assistant_transfer::AssistantTransfer;
-pub use backup_service::BackupService;
-pub use clash_subscription_service::ClashSubscriptionService;
 pub use command_history_service::CommandHistoryService;
+pub use credential_crypto::unlock_vault;
 pub use credential_service::CredentialService;
 pub use docker_service::DockerService;
 pub use file_service::FileService;
@@ -97,6 +86,5 @@ pub use sudo_auth::{SudoAsk, SudoPrompt, sftp_launch};
 pub use ssh_service::SshService;
 pub use telnet_service::TelnetService;
 pub use trusted_host_service::TrustedHostService;
-pub use update_service::UpdateService;
 pub use webdav_service::WebdavService;
 pub use wsl_file_service::WslFileService;

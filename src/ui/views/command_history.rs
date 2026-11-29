@@ -532,7 +532,7 @@ impl Render for CommandHistoryView {
                 Button::new("command-history-clear")
                     .ghost()
                     .xsmall()
-                    .icon(Icon::new(AppIcon::Trash).with_size(ICON))
+                    .icon(Icon::new(AppIcon::Clear).with_size(ICON))
                     .tooltip(t!("command_history.clear"))
                     .accessibility_id(t!("command_history.clear"))
                     .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx))),

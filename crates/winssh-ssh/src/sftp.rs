@@ -101,7 +101,7 @@ pub enum SftpLaunch {
 }
 
 impl SftpLaunch {
-    /// 这条通道是不是换了身份开的。面板的提权按钮、助手卡片上的身份看它。
+    /// 这条通道是不是换了身份开的。面板的提权按钮与会话状态展示会读取它。
     pub fn is_elevated(&self) -> bool {
         !matches!(self, Self::Subsystem)
     }

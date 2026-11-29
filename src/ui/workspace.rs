@@ -4,20 +4,21 @@
 //! 紧接着是可收起的左侧边栏，中间整块交给 [`DockArea`]（中心区承载终端与欢迎页，
 //! 可分屏、拖拽标签页）。窗口最右是左侧的镜像：一条固定的右活动栏
 //! （[`SessionActivityBar`]）加一扇可收起的右侧边栏，停着四块**会话**工具 ——
-//! 资源监控、端口转发、命令历史、智能助手 —— 它们跟着中心区活动的那条会话走。
+//! 资源监控、Docker、端口转发与命令历史 —— 它们跟着中心区活动的那条会话走。
 //!
 //! 两条侧边栏都不在 dock 系统内：宽度归各自的 `ResizableState`，开合归
 //! [`Workspace::sidebar_open`] / [`Workspace::right_open`]，显示哪一块归
-//! [`Workspace::view`] / [`Workspace::right_tool`]。右栏那三块会话视图的实体
-//! 常驻在各自的终端标签页里（生命周期跟着会话），外壳只把活动会话的那一块借来画；
-//! 助手实体则常驻在外壳上。右栏在看哪一块由 [`Workspace::sync_shown_tool`] 推给
+//! [`Workspace::view`] / [`Workspace::right_tool`]。右栏那四块会话视图的实体
+//! 常驻在各自的终端标签页里（生命周期跟着会话），外壳只把活动会话的那一块借来画。
+//! 右栏在看哪一块由 [`Workspace::sync_shown_tool`] 推给
 //! 活动终端（监控据此决定采轻量还是全量）。
 
 use std::rc::Rc;
 
 use gpui_fps::fps_monitor;
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, ResizableState, Root, Sizable as _, StyledExt as _, TitleBar,
+    ActiveTheme as _, Icon, IconNamed as _, ResizableState, Root, Sizable as _, StyledExt as _,
+    TitleBar,
     WindowExt as _,
     button::{Button, ButtonVariants as _, DropdownButton},
     dock::{DockArea, DockEvent, DockLayout, DockPlacement, DockSkin, PanelStyle, panel_handle},
@@ -29,23 +30,23 @@ use gpui_kit::component::{
 use gpui_kit::{
     Anchor, AnyElement, AnyView, App, AppContext as _, Context, Entity, EntityId, FocusHandle,
     Focusable, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
-    Styled as _, WeakEntity, Window, actions, div, prelude::FluentBuilder as _, px,
+    Styled as _, WeakEntity, Window, actions, div, img, prelude::FluentBuilder as _, px,
 };
 
 use crate::service::{
-    AssistantService, ClashSubscriptionService, CredentialService, HostService, SnippetService,
-    TrustedHostService,
+    CredentialService, HostService, SnippetService, TrustedHostService,
 };
 use crate::ui::{
     bars::{ActivityAction, ActivityBar, CommandCenterBar, SessionActivityBar},
     dialogs::{CommandPaletteDialog, CommandPaletteEvent},
-    panels::{AssistantPanel, TerminalPanel, WelcomeEvent, WelcomePanel},
+    panels::{TerminalPanel, WelcomeEvent, WelcomePanel},
     theme::AppIcon,
     views::{
-        ClashView, ClashViewEvent, CredentialVaultEvent, CredentialVaultView, HostExplorerEvent,
-        HostExplorerView, SessionTool, SidebarView, SnippetVaultEvent, SnippetVaultView,
+        CredentialVaultEvent, CredentialVaultView, HostExplorerEvent, HostExplorerView,
+        SessionTool, SidebarView, SnippetVaultEvent, SnippetVaultView, TrustedHostsEvent,
+        TrustedHostsView,
     },
-    windows::{CredentialVaultWindow, SettingsWindow, TrustedHostsWindow, show_fps_monitor},
+    windows::{CredentialVaultWindow, SettingsWindow, show_fps_monitor},
 };
 use rust_i18n::t;
 
@@ -62,7 +63,7 @@ actions!(
         NewHost,
         /// 打开密码库完整独立管理窗口。
         OpenVaultWindow,
-        /// 打开可信主机管理弹窗。
+        /// 在左侧侧边栏显示可信主机。
         OpenTrustedHosts,
         /// 打开设置独立管理窗口。
         OpenSettingsWindow,
@@ -75,7 +76,7 @@ actions!(
 
 /// Dock 布局的持久化标识与版本。改变默认布局时提升版本号。
 const DOCK_ID: &str = "winssh-main-dock";
-/// 4：智能助手从右侧 dock 搬进右侧边栏，Dock 不再设右 dock。
+/// 4：右侧会话工具从 Dock 移出，布局不再保存右侧 Dock。
 const DOCK_VERSION: usize = 4;
 
 /// 标题栏左端让给窗口按钮的宽度：macOS 上是红绿灯占的那一段（与
@@ -110,11 +111,10 @@ pub struct Workspace {
     /// 保险箱服务。留一份在外壳上是为了那扇独立窗口 ——
     /// 它在自己的窗口里另建一个保险箱组件，得有个入口递过去。
     credential_service: CredentialService,
+    /// 可信主机视图。常驻：列表、加载态与那行二次确认都得留着。
+    trusted_hosts: Entity<TrustedHostsView>,
     /// 命令片段视图。同样常驻：它持有搜索词、选中的分类与那份快照。
     snippet_vault: Entity<SnippetVaultView>,
-    /// Clash 订阅视图。同样常驻：它持有搜索词、那份订阅快照，以及中心区
-    /// 那块详情面板的实体（换订阅时换的是它看哪一条，不另开一页）。
-    clash_view: Entity<ClashView>,
     /// 命令面板。它常驻在这里而不是每次现搭：面板的搜索状态归它自己，
     /// 外壳只在打开时把当前的主机递过去。
     command_palette: Entity<CommandPaletteDialog>,
@@ -123,8 +123,6 @@ pub struct Workspace {
     /// 侧边栏是否展开。收起时活动栏留在原处，右边整块让给 Dock。
     sidebar_open: bool,
     resizable_state: Entity<ResizableState>,
-    /// 智能助手。常驻在外壳上（右栏的一块），只操作中心区当前那条会话。
-    assistant: Entity<AssistantPanel>,
     /// 右侧边栏是否展开。收起时右活动栏留在原处，中间整块让给 Dock。
     right_open: bool,
     /// 右侧边栏当前显示哪一块会话工具，也就是右活动栏上选中的那个条目。
@@ -225,6 +223,17 @@ impl Workspace {
         )
         .detach();
 
+        let trusted_hosts = cx.new(|cx| {
+            TrustedHostsView::new(TrustedHostService::open(), window, cx)
+        });
+        cx.subscribe(
+            &trusted_hosts,
+            |this, _, event: &TrustedHostsEvent, cx| match event {
+                TrustedHostsEvent::Collapse => this.toggle_sidebar(cx),
+            },
+        )
+        .detach();
+
         // 命令片段也住在同一座库里，同上只是再取一个业务入口。它要一份 Dock 的
         // 弱引用：卡片上"发送"按下去要找的是中心区里那条活动会话。
         let snippet_vault = cx.new(|cx| {
@@ -238,35 +247,6 @@ impl Workspace {
         )
         .detach();
 
-        // Clash 订阅也住在同一座库里，同上只是再取一个业务入口。它要一份 Dock
-        // 的弱引用：列表里点一条订阅，中心区那块详情面板要从这儿开出来。
-        let clash_view = cx.new(|cx| {
-            ClashView::new(
-                ClashSubscriptionService::open(),
-                dock_area.downgrade(),
-                window,
-                cx,
-            )
-        });
-        cx.subscribe(
-            &clash_view,
-            |this, _, event: &ClashViewEvent, cx| match event {
-                ClashViewEvent::Collapse => this.toggle_sidebar(cx),
-            },
-        )
-        .detach();
-
-        // 智能助手。对话存在同一座库里（`ai_conversations` / `ai_messages`）；
-        // 要一份 Dock 的弱引用：助手只操作中心区当前那条会话，标签页换了
-        // 它得跟着换（面板自己订 Dock 的布局事件）。它自己也是 Dock 的面板，
-        // 下面停进右侧 dock —— 那条 dock 与它的宽度都归 Dock 记着，外壳
-        // 不再留一份"开着没有"。
-        let assistant = cx.new(|cx| {
-            AssistantPanel::new(AssistantService::open(), dock_area.downgrade(), window, cx)
-        });
-        // 助手停右栏（不在 Dock 里），标题行由它正文自己画。
-        assistant.update(cx, |assistant, _| assistant.set_sidebar_mode(true));
-
         let command_palette = cx.new(|cx| CommandPaletteDialog::new(window, cx));
         cx.subscribe_in(
             &command_palette,
@@ -276,7 +256,6 @@ impl Workspace {
                     .host_explorer
                     .update(cx, |explorer, cx| explorer.open_host(host, window, cx)),
                 CommandPaletteEvent::ShowView(view) => this.show_view(*view, cx),
-                CommandPaletteEvent::ShowTool(tool) => this.toggle_tool(*tool, window, cx),
                 CommandPaletteEvent::NewHost => this
                     .host_explorer
                     .update(cx, |explorer, cx| explorer.new_host(window, cx)),
@@ -345,13 +324,12 @@ impl Workspace {
             host_explorer,
             credential_vault,
             credential_service,
+            trusted_hosts,
             snippet_vault,
-            clash_view,
             command_palette,
             view: SidebarView::Hosts,
             sidebar_open: true,
             resizable_state,
-            assistant,
             // 右栏默认收起：开软件是来连机器的，会话工具是想起来才叫的那一档，
             // 一进门就占掉右边三百多像素不合适。右活动栏常驻，点一下才展开。
             right_open: false,
@@ -604,20 +582,14 @@ impl Workspace {
         self.open_vault_window(cx);
     }
 
-    /// 在一扇独立窗口里打开可信主机管理；已经开着就把它叫到前面来。
-    ///
-    /// 那扇窗自己管单例（见 [`TrustedHostsWindow::open`]），与保险箱同构。
-    fn open_trusted_hosts_window(&mut self, cx: &mut Context<Self>) {
-        TrustedHostsWindow::open(TrustedHostService::open(), cx);
-    }
-
+    /// 可信主机是侧边栏里的一个视图，Alt+4 与菜单项都只是"去这一栏"。
     fn on_open_trusted_hosts(
         &mut self,
         _: &OpenTrustedHosts,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_trusted_hosts_window(cx);
+        self.show_view(SidebarView::Trusted, cx);
     }
 
     /// 标题栏：左边应用名，正中命令中心与本地 Shell，右侧留空补窗口按钮。
@@ -642,7 +614,9 @@ impl Workspace {
                     .min_w_0()
                     .items_center()
                     .gap_2()
-                    .child(Icon::new(AppIcon::LogoSlim).with_size(px(18.)))
+                    // 走 img() 不走 Icon —— Icon 是单色蒙版再上色，彩色的
+                    // logo 会被染成标题栏文字色（浅色主题下就是一块黑）。
+                    .child(img(AppIcon::LogoSlim.path()).size(px(18.)))
                     .child(
                         div()
                             .flex_shrink_0()
@@ -731,22 +705,19 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// 侧边栏当前那个视图。三个视图都常驻一个 `Entity`，切换只换渲染的那一个。
+    /// 侧边栏当前那个视图。各视图都常驻一个 `Entity`，切换只换渲染的那一个。
     fn render_sidebar(&self, _cx: &mut Context<Self>) -> AnyElement {
         match self.view {
             SidebarView::Hosts => self.host_explorer.clone().into_any_element(),
             SidebarView::Snippets => self.snippet_vault.clone().into_any_element(),
-            SidebarView::Clash => self.clash_view.clone().into_any_element(),
             SidebarView::Keys => self.credential_vault.clone().into_any_element(),
+            SidebarView::Trusted => self.trusted_hosts.clone().into_any_element(),
         }
     }
 
-    /// 右侧边栏当前那一块。助手常驻在外壳上；其余三块借中心区活动会话的实体来画
+    /// 右侧边栏当前那一块。会话视图借中心区活动会话的实体来画
     /// （它们常驻在各自的终端标签页里）。没有可绑定的会话时画空状态，不编内容。
     fn render_right_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.right_tool == SessionTool::Assistant {
-            return self.assistant.clone().into_any_element();
-        }
         let active = TerminalPanel::active_in(&self.dock_area, window, cx);
         let Some(terminal) = active else {
             return self.render_right_empty(cx);
@@ -761,7 +732,6 @@ impl Workspace {
                 // 本机 Shell 没有主机记录、也就没有历史页。
                 None => self.render_right_empty(cx),
             },
-            SessionTool::Assistant => unreachable!("助手在上面已经返回"),
         }
     }
 
@@ -847,12 +817,6 @@ impl Render for Workspace {
                             }))
                             .on_action(cx.listener(|this, action: &ActivityAction, window, cx| {
                                 this.run_action(*action, window, cx);
-                            }))
-                            .on_open_vault(cx.listener(|this, _, _, cx| {
-                                this.open_vault_window(cx);
-                            }))
-                            .on_open_trusted_hosts(cx.listener(|this, _, _, cx| {
-                                this.open_trusted_hosts_window(cx);
                             })),
                     )
                     .child(div().flex_1().min_w_0().map(|this| {

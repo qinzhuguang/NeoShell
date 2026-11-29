@@ -6,7 +6,7 @@ description = "WinSSH Pro 的 SSH 后端：连接/认证、通道桥、exec、�
 license = "Apache-2.0"
 
 [features]
-# 把进程内假 sshd（`exec::fake`）编进来，供上层 crate 的测试共用（服务层/助手/
+# 把进程内假 sshd（`exec::fake`）编进来，供上层 crate 的测试共用（服务层/
 # 端口转发对话框的测试都要一台假对端）。根包在 dev-dependencies 里点亮它，
 # 正式构建不带 —— 与 gpui-kit 的 `test-support` 同一套路子。
 test-support = []

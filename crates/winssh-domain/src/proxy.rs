@@ -1,15 +1,15 @@
 //! 代理数据模型：连到一台主机之前先经过谁。
 //!
 //! 这一份只放**数据**：一台 SOCKS5 代理服务器的配置（[`ProxyConfig`]）、主机上
-//! 那五档选择（[`ProxyMode`] / [`HostProxy`]）、设置里那份全局代理
+//! 那四档选择（[`ProxyMode`] / [`HostProxy`]）、设置里那份全局代理
 //! （[`GlobalProxy`]），以及它们与 `hosts.proxy` / `settings` 两列之间的编解码。
 //!
-//! 拨号时"到底经过谁"的解析（跟随全局、经组网要等、经 Clash 要问实例）、进程里
-//! 那份全局代理缓存、SOCKS5 握手，都属于**行为**，留在根包的 `src/proxy.rs`
+//! 拨号时"到底经过谁"的解析（跟随全局、经组网要等）、进程里那份全局代理缓存、
+//! SOCKS5 握手，都属于**行为**，留在根包的 `src/proxy.rs`
 //! 里（它经 `pub use winssh_domain::proxy::*` 把这些数据类型再导出出去，
 //! `crate::proxy::HostProxy` 这样的旧路径照旧可用）。
 //!
-//! 五档的语义（哪一档实际用谁）见根包 `src/proxy.rs` 的模块文档。
+//! 四档的语义（哪一档实际用谁）见根包 `src/proxy.rs` 的模块文档。
 
 use gpui_kit::SharedString;
 use rust_i18n::t;
@@ -65,23 +65,16 @@ pub enum ProxyMode {
     #[default]
     Global,
     /// 配置代理：用这台主机自己的那份 [`ProxyConfig`]。
+    /// 历史上的 `clash` 值也读作 `Custom`，避免卸载后旧主机配置静默退回直连。
+    #[serde(alias = "clash")]
     Custom,
     /// 经 EasyTier 组网：本应用里的一台组网主机（[`HostProxy::network`]）。
     EasyTier,
-    /// 经 Clash 代理：本应用里跑着的那个 mihomo 实例。
-    Clash,
 }
 
 impl ProxyMode {
     /// 下拉里自上而下的顺序。[`Self::from_index`] 按的就是这个顺序。
-    /// 新的一档只往后加：下标是界面上的事，但老的几档别挪位置。
-    pub const ALL: [Self; 5] = [
-        Self::Disabled,
-        Self::Global,
-        Self::Custom,
-        Self::EasyTier,
-        Self::Clash,
-    ];
+    pub const ALL: [Self; 4] = [Self::Disabled, Self::Global, Self::Custom, Self::EasyTier];
 
     /// 界面上的名字。
     pub fn label(&self) -> SharedString {
@@ -90,7 +83,6 @@ impl ProxyMode {
             Self::Global => t!("proxy.mode_global"),
             Self::Custom => t!("proxy.mode_custom"),
             Self::EasyTier => t!("proxy.mode_easytier"),
-            Self::Clash => t!("proxy.mode_clash"),
         }
         .into()
     }
@@ -195,3 +187,7 @@ pub fn decode_global(raw: &str) -> GlobalProxy {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/proxy.rs"]
+mod tests;

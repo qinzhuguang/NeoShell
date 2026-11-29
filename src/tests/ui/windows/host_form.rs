@@ -1,6 +1,27 @@
     use super::*;
     use crate::host::MonitorIntervals;
 
+    /// 下拉里每档都要有自己的 logo：`from_platform` 认不出时静默兜底 Tux，
+    /// 素材没登记进 `crate::assets` 时画出来是空白 —— 两种都只在界面上
+    /// "看起来不对"，编译期一声不吭，在这里拦一道。
+    #[test]
+    fn every_platform_option_has_its_own_logo() {
+        use crate::assets::Assets;
+        use crate::ui::theme::OsIcon;
+        use gpui_kit::AssetSource as _;
+        use gpui_kit::component::IconNamed as _;
+
+        for name in OS_PLATFORMS {
+            let icon = OsIcon::from_platform(name);
+            assert_ne!(icon, OsIcon::Linux, "{name} 没被认出，落到兜底 Tux 了");
+            let path = icon.path();
+            assert!(
+                Assets.load(&path).ok().flatten().is_some(),
+                "{name} 的 {path} 没登记进 crate::assets::OWNED"
+            );
+        }
+    }
+
     /// 一段假装是私钥的文本。表单这一层只搬字符串，认不认得由
     /// [`crate::ssh::decode_private_key`] 管，那边有自己的测试。
     const KEY_TEXT: &str =

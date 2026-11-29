@@ -11,7 +11,7 @@ winssh-domain = { workspace = true }
 # 起 wss/quic 隧道前先把 aws-lc-rs 装成进程默认 rustls 后端。
 winssh-tls = { workspace = true }
 # 虚拟网卡那一档要管理员权限：GUI 经提权 broker 拉起 `winssh-easytier-host`，
-# 整张网跑在它里面（与 Clash 代拉 mihomo 同一套客户端）。
+# 整张网跑在它里面，由 broker 在独立进程中管理。
 winssh-broker-client = { workspace = true }
 # EasyTier 本体（进程内嵌库）与其控制面。版本/特性钉子见根 Cargo.toml 的注释。
 easytier = { workspace = true }

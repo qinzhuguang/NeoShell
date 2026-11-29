@@ -9,7 +9,7 @@
 //! 先连上代理服务器，让它替我们连到目标主机，之后的握手、认证、通道都在那条
 //! 已经打通的字节流上跑。
 //!
-//! 一台主机有五档可选（[`ProxyMode`]），全局只有两档：
+//! 一台主机有四档可选（[`ProxyMode`]），全局只有两档：
 //!
 //! | 主机上的选择 | 实际用谁 |
 //! | --- | --- |
@@ -17,18 +17,9 @@
 //! | [`Global`](ProxyMode::Global) | 设置里那份全局代理（[`GlobalProxy`]），它没开就是直连 |
 //! | [`Custom`](ProxyMode::Custom) | 这台主机自己那份 [`ProxyConfig`] |
 //! | [`EasyTier`](ProxyMode::EasyTier) | 本应用里的一台组网主机：用户态那一档是它的 SOCKS5 入口，虚拟网卡那一档直连（系统路由走网卡） |
-//! | [`Clash`](ProxyMode::Clash) | 本应用里跑着的那个 mihomo 实例：它的混合端口（SOCKS5 与 HTTP 共用） |
-//!
 //! "经组网"那一档是**引用**不是取用：存的是那台组网主机的 id（[`HostProxy::network`]），
 //! 拨号时才去问那张网此刻从哪儿进（见 [`winssh_easytier::portal`]），所以这一档要等，
 //! 拨号前走的是异步的 [`route`]。
-//!
-//! "经 Clash"那一档同理按引用对待：端口是**实例的**（混合端口），不是存下来的配置。
-//! 但 mihomo 实例的起停在应用层（`clash` 后端还没下沉成本 crate 能依赖的东西），
-//! 所以这里不直接依赖它，而是留一个 [`set_clash_provider`] 钩子：应用启动时把
-//! "此刻 Clash 实例的入口"这个查询登记进来（见根包 `main.rs`）。没登记时
-//! [`clash_proxy`] 就是 `None`，与"实例没在跑"同义 —— 选了 Clash 却拿不到入口是
-//! 报错不是直连。
 
 use std::sync::{LazyLock, RwLock};
 
@@ -54,23 +45,6 @@ const _: &str = include_str!("../../../locales/app.yml");
 /// 全局代理在进程里的那一份缓存。正本在库里（`settings` 表）。
 static GLOBAL: LazyLock<RwLock<GlobalProxy>> =
     LazyLock::new(|| RwLock::new(GlobalProxy::default()));
-
-/// "此刻 Clash 实例能不能当 SOCKS5 代理用"的查询钩子。
-///
-/// mihomo 实例的起停在应用层，本 crate 不依赖它；应用启动时经
-/// [`set_clash_provider`] 登记一个无捕获的函数，返回它的混合端口入口
-/// （[`ProxyConfig`]），没在跑就是 `None`。
-static CLASH_PROVIDER: RwLock<Option<fn() -> Option<ProxyConfig>>> = RwLock::new(None);
-
-/// 登记 Clash 入口查询。应用启动时调一次（见根包 `main.rs`）。
-///
-/// 传的是 `fn` 指针而不是闭包：查询读的是 Clash 后端自己的全局状态，不需要捕获
-/// 任何东西。重复登记以最后一次为准。
-pub fn set_clash_provider(provider: fn() -> Option<ProxyConfig>) {
-    *CLASH_PROVIDER
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(provider);
-}
 
 /// 现在的全局代理。
 ///
@@ -114,16 +88,6 @@ pub fn exclusive_for_test() -> impl Drop {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner()),
     )
-}
-
-/// 此刻的 Clash 实例能不能当 SOCKS5 代理用。能的话给回它的入口。
-///
-/// 没登记查询钩子（应用没起、或测试进程里）就是 `None`，与"实例没在跑"同义。
-fn clash_proxy() -> Option<ProxyConfig> {
-    CLASH_PROVIDER
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .and_then(|provider| provider())
 }
 
 /// 拨号前为什么定不下来要经过谁。两种说法不一样，所以分开：
@@ -215,11 +179,6 @@ fn resolve(proxy: &HostProxy) -> Result<Option<ProxyConfig>, SharedString> {
         }
         // 要等那张网，走 [`route`]。到这里是调用方走错了路，照"没挑网"报。
         ProxyMode::EasyTier => Err(t!("proxy.check_network").into()),
-        // 实例没在跑是报错不是直连 —— 选了它就是不想直连。
-        ProxyMode::Clash => match clash_proxy() {
-            Some(config) => Ok(Some(config)),
-            None => Err(t!("proxy.check_clash_not_running").into()),
-        },
     }
 }
 

@@ -631,7 +631,7 @@ impl RenderOnce for SessionInfoBar {
                         Button::new("session-info-clear")
                             .ghost()
                             .xsmall()
-                            .icon(Icon::new(AppIcon::Trash).with_size(ICON_SIZE))
+                            .icon(Icon::new(AppIcon::Clear).with_size(ICON_SIZE))
                             .tooltip(t!("session_info.clear"))
                             .accessibility_id(t!("session_info.clear"))
                             .when_some(self.on_clear, |this, handler| this.on_click(handler)),

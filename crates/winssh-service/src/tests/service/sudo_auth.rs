@@ -104,7 +104,7 @@
 
     #[test]
     fn an_accepted_password_is_reused_by_the_next_channel() {
-        // 面板输过一次，助手再开一条通道时不该再问 —— 两边共用这份缓存。
+        // 面板输过一次，下一条通道不该再问 —— 同一主机共用这份缓存。
         let target = host("sudo-cache-shared", AuthMethod::PublicKey, "", sudo());
         let (ask, _) = scripted(vec![Some("typed")]);
         let first = HostSudoAuth::new(&target, Some(ask));
@@ -169,8 +169,8 @@
 
     #[test]
     fn a_shared_auth_reuses_the_accepted_password_on_the_next_channel() {
-        // 智能助手的那份开法跨多次传输共用同一个 `HostSudoAuth`。开发时自查出的坑：
-        // 第一次传输时登录密码被 sudo 收下，第二次传输却把它当成"这一回试过了"
+        // 同一主机的多次传输共用 `HostSudoAuth`。开发时自查出的坑：第一次传输时
+        // 登录密码被 sudo 收下，第二次传输却把它当成"这一回试过了"
         // 跳过，转头弹框问人。收下之后"试过哪些"必须清零。
         let (ask, seen) = scripted(vec![]);
         let auth = HostSudoAuth::new(

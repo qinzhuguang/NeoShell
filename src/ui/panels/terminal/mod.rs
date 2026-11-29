@@ -61,7 +61,6 @@ use self::{
 };
 use super::sftp_editor::{SftpEditorPanel, open_after_host};
 use crate::{
-    assistant::SessionTarget,
     command_history::CommandRun,
     forward::PortForward,
     host::Host,
@@ -267,21 +266,14 @@ fn display_host(id: String, name: SharedString, platform: SharedString) -> Host 
     }
 }
 
-/// 中心区里当前那个标签页，按智能助手认得的两种形态归成这一层。
-///
-/// 能绑着一台远端机器的标签页不止终端一种：从某台主机的 SFTP 栏里打开的
-/// 文件编辑页也带着那台机器。助手原先只认 [`TerminalPanel`] 的时候，用户
-/// 切去看一眼正在编的文件，那台机器的对话就跟着被清成了空白 —— 这个类型
-/// 就是为拦住那一下而存在的。
+/// 中心区里当前的标签页，用于确定活动终端。
 #[derive(Clone)]
 pub enum ActiveCenterPanel {
     /// 一条终端会话。
     Terminal(Entity<TerminalPanel>),
-    /// 一份远端文件，以及打开它时那台机器的目标。`None` 是这一页没有服务器
-    /// 标识（FTP / S3 / WebDAV 那几档）。
-    Editor(Option<SessionTarget>),
-    /// 一个容器详情标签页，带着打开它的那条终端会话（宿主标签）。右栏功能
-    /// 面板与助手据此认回那台主机，而不是把右栏整片空掉。
+    /// 一份远端文件编辑页，不代表可写入命令的终端。
+    Editor,
+    /// 一个容器详情标签页，带着打开它的那条终端会话（宿主标签）。
     Container(WeakEntity<TerminalPanel>),
 }
 
@@ -319,7 +311,7 @@ impl ActiveCenterPanel {
                     .read(cx)
                     .focus_handle(cx)
                     .contains_focused(window, cx);
-                pages.push((focused, Self::Editor(editor.read(cx).session_target())));
+                pages.push((focused, Self::Editor));
             } else if let Ok(container) = view.clone().downcast::<DockerContainerPanel>() {
                 // 容器详情页认回打开它的宿主终端；宿主没了就不进名单。
                 let Some(host_tab) = container.read(cx).host_tab() else {
@@ -358,19 +350,6 @@ impl ActiveCenterPanel {
             .or_else(|| pages.into_iter().next().map(|(_, page)| page))
     }
 
-    /// 这个标签页绑着的那台机器，够不着就是 `None`。
-    ///
-    /// 编辑页自带的目标是打开它那一刻记下的句柄；连接已经关了就不再充数 ——
-    /// 和终端那边"断开的会话译不出目标"是同一条口径。
-    pub fn session_target(&self, cx: &App) -> Option<SessionTarget> {
-        match self {
-            Self::Terminal(panel) => panel.read(cx).session_target(cx),
-            Self::Editor(target) => target.clone().filter(|target| !target.handle.is_closed()),
-            Self::Container(host_tab) => host_tab
-                .upgrade()
-                .and_then(|panel| panel.read(cx).session_target(cx)),
-        }
-    }
 }
 
 /// 本窗口里能当跨会话复制落点的**已连接**会话：中心区每个标签组里的每一条终端
@@ -591,8 +570,7 @@ impl TerminalPanel {
     /// 只在测试里用：窗格拿一个不连任何东西的空终端。理由见
     /// [`PaneOrigin::Detached`]。
     ///
-    /// `pub(crate)`：智能助手抽屉那边也要往 Dock 里停几个标签页，验它认不认
-    /// 得出当前是哪一条会话。
+    /// `pub(crate)`：UI 测试需要往 Dock 里放多个标签页，验证活动会话识别。
     #[cfg(test)]
     pub(crate) fn new_detached(
         dock_area: WeakEntity<DockArea>,
@@ -1116,9 +1094,7 @@ impl TerminalPanel {
     /// 是同一个答案。
     ///
     /// **只认终端**：活动标签是文件编辑页（或者别的什么页）时这里给 `None` ——
-    /// 片段要落进一个看得见的终端，而编辑页里没有终端可写。智能助手认的
-    /// 比这一条宽一档（见 [`ActiveCenterPanel::in_center`]）：从某台主机打开
-    /// 的编辑页也算那条会话所在地。
+    /// 片段要落进一个看得见的终端，而编辑页里没有终端可写。
     ///
     /// **只认活动标签**：一个标签组里藏在后面的那几条会话不算，哪怕它们也是
     /// 终端。往一条看不见的会话里发命令是危险的 —— 用户以为命令进了眼前这台
@@ -1133,32 +1109,9 @@ impl TerminalPanel {
     ) -> Option<Entity<Self>> {
         match ActiveCenterPanel::in_center(dock_area, window, cx)? {
             ActiveCenterPanel::Terminal(panel) => Some(panel),
-            ActiveCenterPanel::Editor(_) => None,
+            ActiveCenterPanel::Editor => None,
             ActiveCenterPanel::Container(host_tab) => host_tab.upgrade(),
         }
-    }
-
-    /// 这条会话在智能助手眼里的样子，够不着就是 `None`。
-    ///
-    /// 助手只操作当前打开的那条会话（[`Self::active_in`] 找出来的那一个），
-    /// 这里把它译成助手认得的 [`SessionTarget`]。两种情况没得译：本机 Shell
-    /// 没有 SSH 连接可借，已经断掉的会话没有活着的通道 —— 两者都是 `None`，
-    /// 助手那边看到的就是"眼下没有会话在前面"。
-    pub fn session_target(&self, cx: &App) -> Option<SessionTarget> {
-        let ssh = self.ssh.as_ref()?;
-        if !self.alive(cx) {
-            return None;
-        }
-        Some(SessionTarget {
-            id: self.host.id.clone(),
-            name: self.host.name.clone(),
-            login: format!("{}@{}", self.host.user, self.host.hostname).into(),
-            platform: self.host.platform.clone(),
-            handle: ssh.handle.clone(),
-            // 跟着主机设置走、不看 SFTP 栏上的临时提权按钮；问 sudo 密码的钩子
-            // 借那一栏的，同一台主机输一次大家共用。
-            sftp: self.sftp_panel.read(cx).host_launch(),
-        })
     }
 
     /// 给别的会话当跨服务器复制的落点。资格判断与构造都在
@@ -1177,16 +1130,6 @@ impl TerminalPanel {
             source,
             cx,
         )
-    }
-
-    /// 活动窗格终端上最后 `lines` 行的文本（回卷区也算），智能助手的
-    /// `read_terminal` 读的就是它。终端没开出来时是 `None`。
-    ///
-    /// 读的是**活动窗格**：分屏时用户盯着的是焦点所在的那一半，问"终端里
-    /// 那个报错"指的也是它。
-    pub fn recent_output(&self, lines: usize, cx: &App) -> Option<String> {
-        let emulator = self.active_pane()?.read(cx).emulator()?;
-        Some(emulator.read(cx).tail_text(lines))
     }
 
     // ─── 子面板 ─────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
-//! WebDAV：照着一台 [`Host`](crate::host::Host) 把远端当文件面板用，
-//! 以及备份同步的 WebDAV 那一档。协议由 `reqwest_dav` 收口（见 [`client`]）。
+//! WebDAV：照着一台 [`Host`](crate::host::Host) 把远端当文件面板用。
+//! 协议由 `reqwest_dav` 收口（见 [`client`]）。
 //!
 //! 与 FTP / S3 是同一类"只开文件面板"的会话，但 WebDAV 恰好与两者都不同：
 //!
@@ -22,7 +22,6 @@
 //! | --- | --- |
 //! | [`settings`] | 主机上那份 WebDAV 配置：认证方式、根目录、是否跳过证书校验 |
 //! | [`client`] | 建一只 `reqwest_dav::Client`（认证明细、超时、URL 拼装），以及路径折算 |
-//! | [`store`] | 备份落点：列 / 写 / 读 / 删四个动作，与 [`client`] 只隔一层折算 |
 //!
 //! 文件面板要的那组方法（列目录、传输…）在 [`crate::service::WebdavService`]，
 //! 它站在这一层上面。
@@ -40,10 +39,9 @@ const _: &str = include_str!("../../../locales/app.yml");
 
 pub mod client;
 mod settings;
-pub mod store;
 
 /// 测试用的回环 WebDAV 服务器（形状照着线上那台出过事的 openlist），
-/// 连接层、备份落点与服务层的测试都拿它对着"真发出去的请求"验路径。
+/// 连接层与服务层的测试都拿它对着"真发出去的请求"验路径。
 /// 门在 `test-support` 特性后面：上层 crate（根包）的测试也要用它，而
 /// `#[cfg(test)]` 的东西链进下游就没了。
 #[cfg(any(test, feature = "test-support"))]
@@ -51,4 +49,3 @@ pub mod store;
 pub mod fake_server;
 
 pub use settings::{AuthMode, WebdavSettings, decode, encode};
-pub use store::WebdavStore;

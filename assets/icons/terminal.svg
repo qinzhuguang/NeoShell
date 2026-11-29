@@ -1,12 +1,1 @@
-<svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    class="lucide lucide-terminal"
-><path d="M12 19h8" /><path d="m4 17 6-6-6-6" /></svg>
+<?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg t="1795963951594" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="30708" width="24" height="24" xmlns:xlink="http://www.w3.org/1999/xlink"><path d="M225.834667 286.165333a42.666667 42.666667 0 1 1 60.330666-60.330666l256 256a42.666667 42.666667 0 0 1 1.28 59.008l-234.666666 256a42.666667 42.666667 0 1 1-62.890667-57.685334l207.061333-225.877333-227.114666-227.114667z" fill="#3699FF" p-id="30709"></path><path d="M512 725.333333m42.666667 0l341.333333 0q42.666667 0 42.666667 42.666667l0 0q0 42.666667-42.666667 42.666667l-341.333333 0q-42.666667 0-42.666667-42.666667l0 0q0-42.666667 42.666667-42.666667Z" fill="#3699FF" opacity=".3" p-id="30710"></path></svg>

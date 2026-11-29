@@ -12,8 +12,8 @@
 //! 一个候选只试一次：sudo 默认只给三次机会，同一个错密码喂两遍是在浪费。
 //! 被拒的缓存当场作废。
 //!
-//! SFTP 面板、终端底部的 SFTP 栏与智能助手的传输都从 [`sftp_launch`] 拿开法，
-//! 所以同一台主机上不论谁先输过一次密码，后来的都直接用上。
+//! SFTP 面板与终端底部的 SFTP 栏都从 [`sftp_launch`] 拿开法，所以同一台主机上
+//! 不论哪一栏先输过一次密码，后来的都直接用上。
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -45,7 +45,7 @@ pub type SudoAsk =
 /// 按主机设置翻出这一回 SFTP 通道的开法。
 ///
 /// `mode` 给 `Some` 是面板上"以 sudo 重新打开 / 取消提权"那一下的临时覆盖，
-/// 只管那一个面板；`None` 照主机表单里存的走（智能助手永远走这条）。
+/// 只管那一个面板；`None` 照主机表单里存的走。
 /// `ask` 是 `None` 时，没有缓存也没有登录密码就只能取消。
 pub fn sftp_launch(host: &Host, mode: Option<SftpLaunchMode>, ask: Option<SudoAsk>) -> SftpLaunch {
     match mode.unwrap_or(host.sftp.mode) {
@@ -72,8 +72,8 @@ fn cache() -> MutexGuard<'static, HashMap<String, String>> {
         .unwrap_or_else(|error| error.into_inner())
 }
 
-/// 一台主机的 [`SudoAuth`]。面板每开一次通道新建一个；智能助手那一份跨多次传输
-/// 共用，所以"试过哪些候选"在密码被收下时清零（见 [`SudoAuth::accepted`]）。
+/// 一台主机的 [`SudoAuth`]。同一面板的多个传输通道可共用，所以"试过哪些候选"
+/// 在密码被收下时清零（见 [`SudoAuth::accepted`]）。
 pub struct HostSudoAuth {
     host_id: String,
     prompt: SudoPrompt,
@@ -150,7 +150,7 @@ impl SudoAuth for HostSudoAuth {
 
     fn accepted(&self, password: &str) {
         cache().insert(self.host_id.clone(), password.to_owned());
-        // 这一回结束了，"试过哪些"清零：智能助手那一份开法是跨多次传输共用的，
+        // 这一回结束了，"试过哪些"清零：同一面板的开法跨多次传输共用，
         // 不清的话下一条通道会把刚被收下的这个当成"试过了"跳过，转头去问人。
         if let Ok(mut state) = self.state.lock() {
             *state = Tried::default();

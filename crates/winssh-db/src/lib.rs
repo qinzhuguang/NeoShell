@@ -32,7 +32,7 @@ const _: &str = include_str!("../../../locales/app.yml");
 
 /// 建表语句。`CREATE TABLE IF NOT EXISTS` 是幂等的，每次启动都跑一遍；
 /// 老用户的库文件已存在时原样保留，新字段通过 [`MIGRATIONS`] 补齐。
-const SCHEMA: [&str; 13] = [
+const SCHEMA: [&str; 8] = [
     "CREATE TABLE IF NOT EXISTS host_groups (
         id         INTEGER PRIMARY KEY,
         name       TEXT    NOT NULL UNIQUE,
@@ -104,52 +104,6 @@ const SCHEMA: [&str; 13] = [
         created_at   TEXT    NOT NULL DEFAULT '',
         updated_at   TEXT    NOT NULL DEFAULT ''
     )",
-    // 智能助手的对话。一段对话一行；标题取自第一条提问，列表按最近更新排。
-    "CREATE TABLE IF NOT EXISTS ai_conversations (
-        id           TEXT    PRIMARY KEY,
-        title        TEXT    NOT NULL,
-        host_id      TEXT    NOT NULL DEFAULT '',
-        model_id     TEXT    NOT NULL DEFAULT '',
-        thinking_effort TEXT NOT NULL DEFAULT '',
-        created_at   TEXT    NOT NULL DEFAULT '',
-        updated_at   TEXT    NOT NULL DEFAULT ''
-    )",
-    // 对话里的每一条消息。`kind` 分三档：`text` 是一段话，`reasoning` 是模型
-    // 开口之前的那段思考（都只用 content 一列），`command` 是一次服务器命令的
-    // 执行卡片（command / output / session / status 四列才有值）。
-    // `tokens_per_sec` 只有模型的话才有：那一轮每秒吐了多少 token。
-    // 删一段对话连带删光它的消息，不留孤儿。
-    "CREATE TABLE IF NOT EXISTS ai_messages (
-        id              TEXT    PRIMARY KEY,
-        conversation_id TEXT    NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
-        role            TEXT    NOT NULL DEFAULT 'assistant',
-        kind            TEXT    NOT NULL DEFAULT 'text',
-        content         TEXT    NOT NULL DEFAULT '',
-        command         TEXT    NOT NULL DEFAULT '',
-        output          TEXT    NOT NULL DEFAULT '',
-        session         TEXT    NOT NULL DEFAULT '',
-        status          TEXT    NOT NULL DEFAULT '',
-        created_at      TEXT    NOT NULL DEFAULT '',
-        tokens_per_sec  REAL,
-        model           TEXT    NOT NULL DEFAULT ''
-    )",
-    // 消息上贴着的图（用户发的截图）。挂在消息上而不是对话上：一张图属于那一次
-    // 提问。删对话 → 删消息 → 删图，两层级联，不留孤儿。字节是规整过的 PNG /
-    // JPEG（长边不过 1568），一张几百 KB，所以单开一张表 —— 列对话、翻消息
-    // 这些查询都不必把图的字节一起读出来。这张表出现之前没有图可存，老库在
-    // 这里补出一张空表就是全部的迁移。
-    "CREATE TABLE IF NOT EXISTS ai_images (
-        id          TEXT    PRIMARY KEY,
-        message_id  TEXT    NOT NULL REFERENCES ai_messages(id) ON DELETE CASCADE,
-        position    INTEGER NOT NULL DEFAULT 0,
-        media_type  TEXT    NOT NULL DEFAULT 'image/png',
-        width       INTEGER NOT NULL DEFAULT 0,
-        height      INTEGER NOT NULL DEFAULT 0,
-        data        BLOB    NOT NULL
-    )",
-    // 读一段对话的图、删一条消息时的级联，都按 `message_id` 走。
-    "CREATE INDEX IF NOT EXISTS idx_ai_images_message
-        ON ai_images (message_id, position)",
     // 命令历史。和上面几张表相反，这一张**是**挂在主机上的：一条历史的意思是
     // "在这台机器上跑过这条命令"，换一台机器就不是同一件事了。所以外键指向
     // `hosts`，删掉一台主机，它的历史跟着一起走（见 `crate::command_history`）。
@@ -190,38 +144,11 @@ const SCHEMA: [&str; 13] = [
         last_seen    TEXT    NOT NULL DEFAULT '',
         UNIQUE (hostname, port)
     )",
-    // Clash.Meta（mihomo）订阅（见 `crate::clash`）。一条记录 = 一份订阅的
-    // 名字、来路（订阅地址，手工粘贴的为空）与**整份正文**。
-    //
-    // 正文整份存进库、而不是只存地址、启动时现拉，有两个理由：一是订阅站
-    // 挂了或者换了地址，手里这份还能用；二是备份同步的是整座库（见
-    // `crate::service::BackupService` 的快照），正文在库里，换台机器恢复出来
-    // 就是**同一份**节点，而不是一份要靠重新联网才凑得出的配置。
-    //
-    // 套餐用量与到期是机场回在响应头里的（`subscription-userinfo`），存进库
-    // 里让列表卡片不用每次先联网才知道流量还剩多少。`None`（NULL）是机场没
-    // 回这个数 —— 那三列不是"0"，是"不知道"。
-    //
-    // 与 hosts 无外键：订阅是全局的，不属于哪台主机。
-    "CREATE TABLE IF NOT EXISTS clash_subscriptions (
-        id             TEXT    PRIMARY KEY,
-        name           TEXT    NOT NULL,
-        source_url     TEXT    NOT NULL DEFAULT '',
-        config_yaml    TEXT    NOT NULL DEFAULT '',
-        tag            TEXT    NOT NULL DEFAULT '',
-        color          TEXT    NOT NULL DEFAULT '',
-        upload_bytes   INTEGER,
-        download_bytes INTEGER,
-        total_bytes    INTEGER,
-        expire_date    TEXT,
-        created_at     TEXT    NOT NULL DEFAULT '',
-        updated_at     TEXT    NOT NULL DEFAULT ''
-    )",
 ];
 
 /// 针对已存在的库文件的增量迁移。每条都是 `ADD COLUMN`，已存在时 SQLite
 /// 会报 `duplicate column name`，那是幂等的成功，不算错误。
-const MIGRATIONS: [&str; 36] = [
+const MIGRATIONS: [&str; 22] = [
     // 连接类型（见 [`crate::host::HostKind`]）。老库补出来的是 `ssh` ——
     // 这一列出现之前存的每一台主机都是 SSH，出厂值不改变任何人的行为。
     "ALTER TABLE hosts ADD COLUMN kind TEXT NOT NULL DEFAULT 'ssh'",
@@ -280,26 +207,6 @@ const MIGRATIONS: [&str; 36] = [
     // 自动认证、校验证书、根目录空；这一列出现之前根本没有 WebDAV 主机，
     // 老库补出来不影响任何一台主机现在的连法。
     "ALTER TABLE hosts ADD COLUMN webdav_settings TEXT NOT NULL DEFAULT ''",
-    // ── Clash 订阅卡片化（label + 流量用量 / 到期日） ──
-    // label 与颜色是老库没有的，补出来是空串 —— 一份老订阅升级之后回到"未
-    // 分组、本色"的样子，与新建时的出厂态一致。
-    "ALTER TABLE clash_subscriptions ADD COLUMN tag TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE clash_subscriptions ADD COLUMN color TEXT NOT NULL DEFAULT ''",
-    // 用量与到期是机场回的（`subscription-userinfo`），补出来是 NULL ——
-    // "还不知道那一行"而不是 0：0 会骗人说"没用过流量"，NULL 才说"没读到"。
-    "ALTER TABLE clash_subscriptions ADD COLUMN upload_bytes INTEGER",
-    "ALTER TABLE clash_subscriptions ADD COLUMN download_bytes INTEGER",
-    "ALTER TABLE clash_subscriptions ADD COLUMN total_bytes INTEGER",
-    "ALTER TABLE clash_subscriptions ADD COLUMN expire_date TEXT",
-    // ── Clash 订阅表单对齐原型（拉取 UA / 自动更新频率 / 备注） ──
-    // 老库补出来都是"没有"：UA 空着走协议层那一份默认，频率 0 是手动更新，
-    // 备注空串。
-    "ALTER TABLE clash_subscriptions ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE clash_subscriptions ADD COLUMN auto_update_hours INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE clash_subscriptions ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
-    // ── 智能助手：模型每条回复的输出速度 ──
-    // 可空：这一列出现之前的回复没量过，用户自己的话本来就没有这回事。
-    "ALTER TABLE ai_messages ADD COLUMN tokens_per_sec REAL",
     // ── SFTP 面板收藏夹 ──
     // 老库补出来是空串：那一列出现之前没有任何主机有夹子里有东西，与出厂态一致。
     "ALTER TABLE hosts ADD COLUMN favorites TEXT NOT NULL DEFAULT ''",
@@ -307,18 +214,6 @@ const MIGRATIONS: [&str; 36] = [
     // 空串就是出厂档"标准子系统"—— 这一列出现之前每台主机开 SFTP 走的都是它，
     // 老库补出来不改变任何人的连法，更不会在升级之后悄悄开始 sudo。
     "ALTER TABLE hosts ADD COLUMN sftp_settings TEXT NOT NULL DEFAULT ''",
-    // ── 智能助手：对话绑定主机 ──
-    // 每段对话记下它发起时所处标签页的主机 id（见 `crate::assistant::Conversation`），
-    // 切换主机标签时助手只加载这台主机的对话。老库补出来是空串 = 旧对话没有归属，
-    // 不会在任何主机的对话列表里冒出来，不改变既有行为。
-    "ALTER TABLE ai_conversations ADD COLUMN host_id TEXT NOT NULL DEFAULT ''",
-    // ── 智能助手：多模型 ──
-    // 每段对话记下自己用的模型（配置里的模型 id）与思考强度，按对话各记各的。
-    // 老库补出来是空串 = 没挑过，用新对话的默认模型，和升级前的行为一致。
-    "ALTER TABLE ai_conversations ADD COLUMN model_id TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE ai_conversations ADD COLUMN thinking_effort TEXT NOT NULL DEFAULT ''",
-    // 每条回复是哪个模型说的（模型名），写在回复脚注里。老回复是空串，不写。
-    "ALTER TABLE ai_messages ADD COLUMN model TEXT NOT NULL DEFAULT ''",
     // ── 每主机终端配色 ──
     // 方案 id 一个词，空串是出厂档"跟随全局"（设置里挑的那一套）—— 这一列
     // 出现之前每台主机的终端都跟着全局走，老库补出来不改变任何人的观感。

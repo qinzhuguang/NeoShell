@@ -78,6 +78,7 @@ hdiutil create \
     -fs HFS+ \
     -ov \
     -format UDZO \
+    -imagekey zlib-level=9 \
     "${DMG_PATH}"
 
 # 5. 签 dmg 本体（同样只在有证书时），并按需公证 + 装订票据。

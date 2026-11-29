@@ -25,13 +25,13 @@
 use std::rc::Rc;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Colorize as _, Icon, IconName, IndexPath, Root, Sizable as _, StyledExt as _,
-    TitleBar, WindowExt as _,
+    ActiveTheme as _, Colorize as _, Icon, IconName, IconNamed as _, IndexPath, Root, Sizable as _,
+    StyledExt as _, TitleBar, WindowExt as _,
     button::{Button, ButtonCustomVariant, ButtonVariants as _},
     group_box::GroupBoxVariant,
     h_flex,
     input::{Input, InputContentType, InputEvent, InputState, Textarea, TextareaState},
-    select::{Select, SelectEvent, SelectState},
+    select::{Select, SelectEvent, SelectItem, SelectState},
     setting::{RenderOptions, SelectIndex, SettingGroup, SettingItem, SettingPage, Settings},
     v_flex,
 };
@@ -39,12 +39,11 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Render,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, WindowBounds,
-    WindowHandle, WindowKind, WindowOptions, div, prelude::FluentBuilder as _, px, size,
+    WindowHandle, WindowKind, WindowOptions, div, img, prelude::FluentBuilder as _, px, size,
 };
 
 use crate::{
     credential::{Credential, CredentialKind},
-    ui::pickers::scheme_picker::{SchemePicker, SchemePickerOptions, scheme_trigger},
     easytier::{
         DEFAULT_LISTEN_PORT, DEFAULT_SOCKS5_PORT, EasyTierAccess, EasyTierSettings, split_lines,
     },
@@ -59,15 +58,16 @@ use crate::{
     },
     service::{HostService, LocalFileService, SerialService, SshService},
     terminal::scheme,
-    webdav::{AuthMode, WebdavSettings},
+    ui::pickers::scheme_picker::{SchemePicker, SchemePickerOptions, scheme_trigger},
     ui::{
-        theme::{AppIcon, appearance, palette},
+        theme::{AppIcon, OsIcon, appearance, palette},
         views::HostExplorerView,
     },
     vnc::{
         VncClipboardCharset, VncColorDepth, VncEncodingChoice, VncFrameRate, VncProtocolVersion,
         VncSettings,
     },
+    webdav::{AuthMode, WebdavSettings},
 };
 use rust_i18n::t;
 use winssh_domain::settings::sftp::{SftpLaunchMode, SftpSettings};
@@ -269,8 +269,8 @@ fn auth_types() -> Vec<SharedString> {
     AuthMethod::ALL.map(|method| method.label()).to_vec()
 }
 
-/// 代理那一档的五个选项，顺序即 [`crate::proxy::ProxyMode`] 的编号顺序：
-/// 0 不使用代理、1 跟随全局、2 配置代理、3 经 EasyTier 组网、4 经 Clash 代理。
+/// 代理那一档的四个选项，顺序即 [`crate::proxy::ProxyMode`] 的编号顺序：
+/// 0 不使用代理、1 跟随全局、2 配置代理、3 经 EasyTier 组网。
 /// 和认证方式一样按**下标**判断。
 fn proxy_modes() -> Vec<SharedString> {
     ProxyMode::ALL.map(|mode| mode.label()).to_vec()
@@ -305,6 +305,52 @@ const OS_PLATFORMS: [&str; 9] = [
     "macOS",
     "Windows OpenSSH",
 ];
+
+/// 目标操作系统的一行：名字 + 它的发行版 logo（`assets/icons/os/`）。
+/// 下拉行与收起后的标题都画 logo，`title`/`value` 仍旧是 [`OS_PLATFORMS`] 里
+/// 那个字面量 —— 落库与按名字选中走的是它们，画法改动碰不到。
+#[derive(Clone)]
+struct PlatformItem(&'static str);
+
+impl PlatformItem {
+    /// logo + 名字。表里 9 档都在 [`OsIcon::from_platform`] 认得的范围内；
+    /// 认不出时它兜底 Tux，那种情况由下面 tests 里那条断言拦着。
+    ///
+    /// 商标走 `img()` 不走 [`Icon`]：`Icon` 把 svg 渲成**单色蒙版**再上色，
+    /// 圆底 + 白字形那种双色徽标（Ubuntu、macOS）两层会并成一个实心圆。
+    fn row(&self) -> impl IntoElement {
+        h_flex()
+            .items_center()
+            .gap_2()
+            .child(
+                img(OsIcon::from_platform(self.0).path())
+                    .size(px(14.))
+                    .flex_shrink_0(),
+            )
+            .child(self.0)
+    }
+}
+
+impl SelectItem for PlatformItem {
+    type Value = &'static str;
+
+    fn title(&self) -> SharedString {
+        self.0.into()
+    }
+
+    fn value(&self) -> &&'static str {
+        &self.0
+    }
+
+    /// 收起后那一格同样带 logo，和下拉里对得上。
+    fn display_title(&self) -> Option<AnyElement> {
+        Some(self.row().into_any_element())
+    }
+
+    fn render(&self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.row()
+    }
+}
 
 /// 保险箱里属于某一档的那些凭据。
 fn of_kind(vault: &[Credential], kind: CredentialKind) -> Vec<Credential> {
@@ -392,7 +438,7 @@ pub struct HostForm {
     key_content: Entity<TextareaState>,
     /// 私钥密码。留空就是"这把私钥没加密"，见 [`crate::host::Host::key_passphrase`]。
     key_passphrase: Entity<InputState>,
-    platform: Entity<SelectState<Vec<&'static str>>>,
+    platform: Entity<SelectState<Vec<PlatformItem>>>,
     /// VNC 画质的四档下拉 + 共享档。只有连接类型是 VNC 才画出来 ——
     /// 状态常驻是因为换回 SSH 再换回来，用户拧过的档位不该蒸发。
     vnc_depth: Entity<SelectState<Vec<SharedString>>>,
@@ -685,7 +731,7 @@ impl HostForm {
             cx.new(|cx| SelectState::new(auth_types(), Some(IndexPath::new(auth_ix)), window, cx));
         let platform = cx.new(|cx| {
             SelectState::new(
-                OS_PLATFORMS.to_vec(),
+                OS_PLATFORMS.map(PlatformItem).to_vec(),
                 Some(IndexPath::new(platform_ix)),
                 window,
                 cx,
@@ -1564,8 +1610,9 @@ impl HostForm {
         let from = std::mem::replace(&mut self.ftp_security_last, to);
         let port = self.port.read(cx).value().to_string();
         if let Some(port) = crate::ftp::port_after_switch(&port, from, to) {
-            self.port
-                .update(cx, |state, cx| state.set_value(port.to_string(), window, cx));
+            self.port.update(cx, |state, cx| {
+                state.set_value(port.to_string(), window, cx)
+            });
         }
     }
 
@@ -1588,11 +1635,7 @@ impl HostForm {
                 .update(cx, |state, cx| state.set_value(endpoint, window, cx));
         }
         self.s3_addressing.update(cx, |state, cx| {
-            state.set_selected_index(
-                Some(IndexPath::new(preset.addressing.index())),
-                window,
-                cx,
-            )
+            state.set_selected_index(Some(IndexPath::new(preset.addressing.index())), window, cx)
         });
     }
 
@@ -1735,7 +1778,10 @@ impl HostForm {
         let auth_method = if kind.is_remote_desktop()
             || matches!(
                 kind,
-                HostKind::Telnet | HostKind::Serial | HostKind::EasyTier | HostKind::Ftp
+                HostKind::Telnet
+                    | HostKind::Serial
+                    | HostKind::EasyTier
+                    | HostKind::Ftp
                     | HostKind::S3
                     | HostKind::Webdav
             ) {
@@ -1955,7 +2001,9 @@ impl HostForm {
             HostKind::Serial => {
                 return field(
                     t!("host_form.field_serial_device").into(),
-                    Input::new(&self.hostname).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.hostname)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 )
                 .into_any_element();
@@ -1964,7 +2012,9 @@ impl HostForm {
             HostKind::EasyTier => {
                 return field(
                     t!("host_form.field_easytier_network").into(),
-                    Input::new(&self.hostname).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.hostname)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 )
                 .into_any_element();
@@ -1974,7 +2024,9 @@ impl HostForm {
             HostKind::S3 => {
                 return field(
                     t!("host_form.field_s3_endpoint").into(),
-                    Input::new(&self.hostname).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.hostname)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 )
                 .into_any_element();
@@ -1984,7 +2036,9 @@ impl HostForm {
             HostKind::Webdav => {
                 return field(
                     t!("host_form.field_webdav_url").into(),
-                    Input::new(&self.hostname).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.hostname)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 )
                 .into_any_element();
@@ -1994,13 +2048,17 @@ impl HostForm {
         two_field_row(
             field(
                 t!("host_form.field_hostname").into(),
-                Input::new(&self.hostname).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                Input::new(&self.hostname)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .w_full(),
                 cx,
             ),
             2.,
             field(
                 t!("host_form.field_port").into(),
-                Input::new(&self.port).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                Input::new(&self.port)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .w_full(),
                 cx,
             ),
             1.,
@@ -2047,7 +2105,9 @@ impl HostForm {
         if kind == HostKind::S3 {
             return field(
                 t!("host_form.field_s3_access_key").into(),
-                Input::new(&self.username).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                Input::new(&self.username)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .w_full(),
                 cx,
             )
             .into_any_element();
@@ -2060,7 +2120,9 @@ impl HostForm {
         {
             return field(
                 t!("host_form.field_username").into(),
-                Input::new(&self.username).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                Input::new(&self.username)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .w_full(),
                 cx,
             )
             .into_any_element();
@@ -2069,7 +2131,9 @@ impl HostForm {
         two_field_row(
             field(
                 t!("host_form.field_username").into(),
-                Input::new(&self.username).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                Input::new(&self.username)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .w_full(),
                 cx,
             ),
             1.,
@@ -2314,13 +2378,12 @@ impl HostForm {
         )
     }
 
-    /// 代理那一段：一个五档下拉，后面跟着这一档要说的话。
+    /// 代理那一段：一个四档下拉，后面跟着这一档要说的话。
     ///
     /// - **不使用代理**：什么也不必再说。
     /// - **跟随全局**：把现在的全局代理摆出来。
     /// - **配置代理**：露出地址、端口、用户名、密码四格。
     /// - **经 EasyTier 组网**：挑一台组网主机，底下说一句连接时会怎么走。
-    /// - **经 Clash 代理**：说一句 Clash 实例在不在跑、在跑的话从哪儿进。
     fn render_proxy_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mode = ProxyMode::from_index(
             self.proxy_mode
@@ -2412,24 +2475,6 @@ impl HostForm {
                         .text_xs()
                         .text_color(palette::idle(cx))
                         .child(self.proxy_network_hint(cx)),
-                )
-            })
-            .when(mode == ProxyMode::Clash, |el| {
-                // 入口是实例此刻的混合端口，不是哪一份存下来的配置 ——
-                // 换条订阅端口就跟着换，所以提示也每帧照现状说。
-                let state = crate::clash::runtime::state();
-                let hint = match (&state.phase, state.mixed_port) {
-                    (crate::clash::Phase::Running, Some(port)) => t!(
-                        "host_form.proxy_clash_on",
-                        address => format!("socks5://127.0.0.1:{port}"),
-                    ),
-                    _ => t!("host_form.proxy_clash_off"),
-                };
-                el.child(
-                    div()
-                        .text_xs()
-                        .text_color(palette::idle(cx))
-                        .child(SharedString::from(hint)),
                 )
             })
     }
@@ -2542,13 +2587,17 @@ impl HostForm {
             .child(two_field_row(
                 field(
                     t!("host_form.field_s3_bucket").into(),
-                    Input::new(&self.s3_bucket).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.s3_bucket)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 ),
                 1.,
                 field(
                     t!("host_form.field_s3_region").into(),
-                    Input::new(&self.s3_region).font_family(cx.theme().mono_font_family.clone()).w_full(),
+                    Input::new(&self.s3_region)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .w_full(),
                     cx,
                 ),
                 1.,
@@ -3250,8 +3299,8 @@ impl HostFormWindow {
             HostKind::Ftp => settings.page(self.ftp_page()),
             HostKind::Webdav => settings.page(self.webdav_page()),
             // Ssh / Sftp 共一页「SFTP」：文件通道怎么开（标准子系统 / sudo 提权 /
-            // 自定义命令）。SSH 主机也挂 —— 终端底部那一栏和智能助手传文件走的
-            // 都是它。Telnet 的协商在 [`crate::telnet`] 内部固定（ECHO / SGA /
+            // 自定义命令）。SSH 主机也挂 —— 终端底部的 SFTP 栏也走它。
+            // Telnet 的协商在 [`crate::telnet`] 内部固定（ECHO / SGA /
             // NAWS / TTYPE），不给用户调，没有这一页。
             HostKind::Ssh | HostKind::Sftp => settings.page(self.sftp_page()),
             HostKind::Telnet => settings,
@@ -3321,9 +3370,9 @@ impl HostFormWindow {
                         .item(self.row(|this, cx| this.render_jump(cx).into_any_element())),
                 )
                 .group(
-                    SettingGroup::new()
-                        .title(t!("host_form.group_proxy"))
-                        .item(self.row(|this, cx| this.render_proxy_section(cx).into_any_element())),
+                    SettingGroup::new().title(t!("host_form.group_proxy")).item(
+                        self.row(|this, cx| this.render_proxy_section(cx).into_any_element()),
+                    ),
                 )
                 .group(terminal()),
         }

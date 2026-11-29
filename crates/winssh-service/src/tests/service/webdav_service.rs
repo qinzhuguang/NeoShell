@@ -7,7 +7,7 @@
 // 手测（见 `AGENTS.md` 的调试规则）。
 
     use super::*;
-    use crate::webdav::store::WebdavEntry;
+    use crate::webdav::client::WebdavEntry;
 
     #[test]
     fn entry_becomes_panel_row() {

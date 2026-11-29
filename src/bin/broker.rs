@@ -1,4 +1,4 @@
-//! winssh-broker：Clash 那一档的提权小助手。
+//! winssh-broker：EasyTier 虚拟网卡的提权小助手。
 //!
 //! 三条平台是**同一模型**：装进系统服务管理器常驻，GUI 与它之间一根
 //! 进程间管道：
@@ -9,9 +9,8 @@
 //! | macOS | `osascript` 一锤子买卖装 launchd 守护（`net.winssh.pro.helper`） | launchd 拉起、`RunAtLoad` + `KeepAlive` | 固定路径 Unix socket（`/var/run/net.winssh.pro.helper.sock`） |
 //! | Linux | （计划）`pkexec` 装 systemd 单元 | systemd | （计划）固定路径 Unix socket |
 //!
-//! GUI 侧客户端在 `crates/winssh-broker-client`（Clash 与 EasyTier 共用）：
-//! 第一次拨 TUN 装一次、之后直连。就连卸载也是同一个按钮发
-//! `--uninstall-service`（Windows）。
+//! GUI 侧客户端在 `crates/winssh-broker-client`：第一次拨 EasyTier TUN 时安装，
+//! 之后直连。Windows 卸载时由安装器发送 `--uninstall-service`。
 //!
 //! ## 客户端正身（Windows）
 //!
@@ -21,34 +20,34 @@
 //! 应用各开各的实例）。**只有这一道**：管道 SD 是我们显式摆宽到 Everyone
 //! 可读写的（服务是 LocalSystem，系统给的那份默认 SD 只放**读**，普通用户
 //! 的 GUI 连都连不上）——摆宽是有意的，权限那一档挡不住恶意本地用户，
-//! 只能在指令层下闸（`validate_start` 只放 mihomo 与 EasyTier host）。
+//! 只能在指令层下闸（`validate_start` 只放 EasyTier host）。
 //! 反过来，客户端连上
 //! 后用 `GetNamedPipeServerProcessId` 拿服务 PID，对镜像路径跟 SCM 里登
 //! 记的 `binPath` 必须一字不差。
 //!
-//! mihomo 拉起的方式也换了：服务会话（session 0）里没法"指派裸句柄进
+//! EasyTier host 拉起的方式也换了：服务会话（session 0）里没法"指派裸句柄进
 //! job 再让它自己跑"——`CreateProcessWithTokenW` 在客户端用户的会话里
-//! 把 mihomo 起起来，**先把 PID 挂进 broker 的 job 再给 resume**。这样
-//! KILL_ON_JOB_CLOSE 永远兜得住，不存在任何时刻 mihomo 暴露在 job 之外。
+//! 把 host 起起来，**先把 PID 挂进 broker 的 job 再给 resume**。这样
+//! KILL_ON_JOB_CLOSE 永远兜得住，不存在任何时刻 host 暴露在 job 之外。
 //!
 //! ## 会话级 broker 到系统服务的迁移
 //!
 //! 上一版（UAC 一次性拉起、GUI 退出就自杀）不会自己消失：它只对**那一发**
 //! UAC 弹出的名字负责。这次重装服务时它仍在跑的话，会与新 broker 撞管道
 //! 名（`first_pipe_instance` 在那一份上还在）而立刻失败退出——新接管方
-//! 干净地接收 mihomo，旧那一刻的管道随它退出自然断开。卸载（`--uninstall-service`
+//! 干净地接收 EasyTier host，旧那一刻的管道随它退出自然断开。卸载（`--uninstall-service`
 //! 也只删 SCM 里的新服务，**不去碰**还在跑的旧 broker）。这是个有意的取
 //! 舍：往旧版本里塞"自杀"指令做不到，而旧 broker 活着本身就带着它自己的
 //! 保险丝（父进程死 → 它也死）。
 //!
-//! 跑在 root/SYSTEM 权限下的底线（只拉起白名单内核、连接断了就收内核、
+//! 跑在 root/SYSTEM 权限下的底线（只拉起白名单 host、连接断了就收 host、
 //! 日志有界通道）与 macOS 半边一致，见下面 imp 的模块文档。
 //!
 //! ## 它跑在 root 权限下，所以处处设闸
 //!
 //! * **只认白名单里的内核**：`Start` 指令里的路径先过
 //!   `broker_protocol::validate_start`（绝对路径 + 文件名恰好是
-//!   `KERNEL_EXE` 或 `EASYTIER_HOST_EXE`）。"帮我把任意程序提权跑起来"
+//!   `EASYTIER_HOST_EXE`）。"帮我把任意程序提权跑起来"
 //!   必须在这层死掉。
 //! * **socket 文件 0666**：GUI 是普通用户、broker 是 root，文件 owner 是
 //!   root。文件权限从来就挡不住"能不能连进来"（UDS 在 macOS 没有 peer
@@ -74,9 +73,8 @@
 //! 每根连接各自持有它拉起的那个内核，连接断了（EOF / broker 被叫停）就由
 //! 这根连接的收尾路径把内核 reap 掉。连接之间互不干扰：
 //!
-//! * Clash 拨 TUN 拉起 mihomo、EasyTier 拨 TUN 拉起 `winssh-easytier-host`，
-//!   两条内核可以同时在跑，各走各的连接；
-//! * 同一个 GUI 进程里开两条连接（上面这两种），谁也顶不掉谁 —— 早先「新
+//! * 每个 EasyTier TUN 会话拉起各自的 `winssh-easytier-host`，可以同时运行；
+//! * 同一个 GUI 进程里开多条连接，谁也顶不掉谁 —— 早先「新
 //!   连接把旧连接顶掉」的 fencing 是为一次性 UAC broker 设计的，服务常驻
 //!   之后它只会误伤第二颗内核；
 //! * 状态机跟着连接走：一根连接只会有一个内核，指令不会串台。
@@ -84,7 +82,7 @@
 //! ## 背压（管道写满不能反压到内核）
 //!
 //! GUI 要是冻住不读管道，日志行会把管道与 broker 的内存越积越多，最后
-//! 反压到 mihomo 的 stdout —— 内核被日志卡死是最难查的一种坏法。所以日志
+//! 反压到 host 的 stdout —— 进程被日志卡死是最难查的一种坏法。所以日志
 //! 走**有界**通道，满了丢新行（日志本来就是截断展示的尾巴，丢几行不碍事）；
 //! `started` / `exit` / `error` 这些控制事件走单独的无界通道，**永不丢**，
 //! 写任务 `biased` 优先排水控制事件。
@@ -97,7 +95,7 @@
 
 #![windows_subsystem = "windows"]
 
-// 与 GUI 侧（`winssh-clash`）共用同一份管道消息协议，它已抽成独立的轻 crate
+// 与 GUI 侧（`winssh-broker-client`）共用同一份管道消息协议，它已抽成独立的轻 crate
 // （只依 serde），不必再把主包的源文件 `#[path]` 引进来。
 use winssh_broker_protocol as broker_protocol;
 
@@ -116,10 +114,10 @@ mod imp {
     //!   **正身核对**：
     //!   `GetNamedPipeClientProcessId` 拿对端 pid，镜像文件名必须是
     //!   `winssh-pro.exe`（或带" (n)"版本后缀的它），不是立刻断开。
-    //! - 指令这层永远过 `validate_start`，只有 mihomo 与 EasyTier host 能被拉起。
-    //! - 每根连接各自持有一个内核：连接进来不顶掉别人，连接断了它自己的
-    //!   内核随之被 reap。Clash 与 EasyTier 的两颗内核因此可以同时在跑。
-    //! - 内核从不是"裸奔"的：`CreateProcessWithTokenW` 先创建挂起进程，
+    //! - 指令这层永远过 `validate_start`，只有 EasyTier host 能被拉起。
+    //! - 每根连接各自持有一个 host：连接进来不顶掉别人，连接断了它自己的
+    //!   host 随之被 reap。多个 EasyTier 网络可因此同时运行。
+    //! - host 从不是"裸奔"的：`CreateProcessWithTokenW` 先创建挂起进程，
     //!   把 PID 塞进 job（KILL_ON_JOB_CLOSE）再 resume —— job 始终兜得住。
     //!
     //! SCM 启动的服务没有控制台，诊断只剩一条线：写一条 OTA 追加日志到
@@ -627,7 +625,7 @@ mod imp {
     }
 
     /// 一根 GUI 连接。每根连接**各自**持有它拉起的那个内核，连接之间互不
-    /// 顶替 —— Clash 与 EasyTier 的两颗内核可以同时在跑。连接断掉（EOF /
+    /// 顶替 —— 多个 EasyTier host 可以同时在跑。连接断掉（EOF /
     /// 对端消失 / `Shutdown`）时把这根连接的内核收掉再走。
     async fn handle_connection(stream: NamedPipeServer, job: Option<usize>) {
         // 第一道闸：正身核对，同时把对端 pid 留下来（spawn_kernel 要用它
@@ -819,8 +817,8 @@ mod imp {
 
     // ---------- 内核的拉起与看护 ----------
 
-    /// 在客户端用户的会话里拉起 mihomo，**先把它的 PID 塞进 job 再 resume**。
-    /// 失败即清理（TerminateProcess）——内核绝不在 job 外裸奔哪怕一瞬。
+    /// 在客户端用户的会话里拉起 EasyTier host，**先把它的 PID 塞进 job 再 resume**。
+    /// 失败即清理（TerminateProcess）——host 绝不在 job 外裸奔哪怕一瞬。
     fn spawn_kernel(
         exe: &str,
         args: &[String],
@@ -831,7 +829,7 @@ mod imp {
         log_tx: &mpsc::Sender<String>,
     ) -> Result<(ChildSlot, u32), String> {
         // 服务运行在 session 0；客户端 GUI 在用户的交互会话里。用客户端的
-        // 令牌把 mihomo 拉回用户会话，不然 wintun 网卡、路由表都装给 SYSTEM
+        // 令牌把 host 拉回用户会话，不然 wintun 网卡、路由表都装给 SYSTEM
         // 而不是用户。优先用它那份提权的链接令牌（见 client_tokens）；链接
         // 令牌复制不动就退回原令牌，并把原因记下来——退回等于没提权，TUN
         // 还是会建不起网卡，得在日志里看得见。
@@ -1017,7 +1015,7 @@ mod imp {
     /// 从客户端进程拿两份令牌：它自己那份，以及（拿得到时）它的**链接令牌**。
     ///
     /// GUI 自己跑在 UAC 过滤后的 medium 令牌上（`BUILTIN\Administrators` 是
-    /// deny-only），拿它起 mihomo 等于没提权：wintun 建网卡要管理员，直接
+    /// deny-only），拿它起 host 等于没提权：wintun 建网卡要管理员，直接
     /// "拒绝访问"，TUN 在界面上看着拨上了、其实一张网卡都没有，系统代理又
     /// 已经让位给 TUN —— 结果就是"起得来、上不了网"。同一个管理员用户的
     /// 链接令牌（`TokenLinkedToken`）才是那份 High IL、Administrators 启用
@@ -1247,8 +1245,7 @@ mod imp {
     use tokio::process::{Child, Command as ProcessCommand};
     use tokio::sync::{Notify, mpsc};
 
-    /// 与 GUI 侧 `broker::imp::SOCKET_PATH`（即 `clash/broker.rs` 里的那条
-    /// 常量）保持一致。
+    /// 与 GUI 侧 `broker-client` 的 socket 路径保持一致。
     const SOCKET_PATH: &str = "/var/run/net.winssh.pro.helper.sock";
 
     /// 日志通道的容量。
@@ -1305,7 +1302,7 @@ mod imp {
         // 让同机的 GUI（普通用户）能连上：socket 文件 0666。**安全不靠这一
         // 道**——macOS 的 UDS 没有 `SO_PEERCRED` 那种直接看对端凭证的接口，
         // 文件权限拦的也只是"能不能连进来"。指令这一头有 `validate_start`
-        // （只放 mihomo 与 EasyTier host），本地别的用户就算连进来也只能让
+        // （只放 EasyTier host），本地别的用户就算连进来也只能让
         // root 启停内核——内核干的事（开 TUN、改路由）本来就是这个 helper
         // 存在的意义，不是漏洞。
         let _ = std::fs::set_permissions(SOCKET_PATH, std::fs::Permissions::from_mode(0o666));
@@ -1402,7 +1399,7 @@ mod imp {
         }));
     }
 
-    /// 拉起 mihomo。
+    /// 拉起 EasyTier host。
     fn spawn_kernel(
         exe: &str,
         args: &[String],

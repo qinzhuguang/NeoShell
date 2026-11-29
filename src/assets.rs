@@ -21,14 +21,9 @@ use gpui_kit::{AssetSource, Result, SharedString};
 /// 在 Windows 上用的那份。渲染端原本画不出"纯 COLR"字形（空轮廓算出
 /// 零包围盒被跳过），补丁见 `vendor/gpui-pre-windows/PATCHES.md` 补丁二。
 ///
-/// macOS 不用它：系统的 Apple Color Emoji 自带彩色国旗，保持系统
-/// 默认的回退链就好 —— 要不要指名这个 family，用 [`flag_emoji_font_family`]
-/// 问一下。
+/// macOS 系统的 Apple Color Emoji 自带彩色国旗；其它平台通过注册这份字体
+/// 补齐系统字体缺少的国旗字形。
 pub const FLAG_EMOJI_FONT: &[u8] = include_bytes!("../assets/fonts/Twemoji.Mozilla.ttf");
-
-/// [`FLAG_EMOJI_FONT`] 的 family 名，即字体文件 name 表里写的那一个 ——
-/// 按内部名指名，别按文件名。
-pub const FLAG_EMOJI_FONT_FAMILY: &str = "Twemoji Mozilla";
 
 /// 应用图标的原始 PNG 字节。托盘要自己解一遍、缩到托盘区那个尺寸再交出去
 /// （`src/tray/mod.rs`），所以这里给的是字节而不是 GPUI 的图片资源 ——
@@ -42,17 +37,6 @@ pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/app-icon.png");
 /// （`src/tray/mod.rs`），其它平台应该走 [`APP_ICON_PNG`] 那条。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const TRAY_ICON_MACOS_PNG: &[u8] = include_bytes!("../assets/macos/tray-icon.png");
-
-/// 要不要给国旗那一类文本显式指名 [`FLAG_EMOJI_FONT_FAMILY`]。
-/// macOS 的系统 Apple Color Emoji 自带彩色国旗，不指名走系统回退链；
-/// Windows/Linux 的系统 emoji 字体没有国旗，指名打包的 Twemoji。
-pub fn flag_emoji_font_family() -> Option<&'static str> {
-    if cfg!(target_os = "macos") {
-        None
-    } else {
-        Some(FLAG_EMOJI_FONT_FAMILY)
-    }
-}
 
 /// 本仓库内嵌的资源，路径与 `assets/` 下的相对路径一致。
 ///
@@ -72,12 +56,12 @@ const OWNED: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/bookmark.svg"),
     ),
     (
-        "icons/brain.svg",
-        include_bytes!("../assets/icons/brain.svg"),
-    ),
-    (
         "icons/cable.svg",
         include_bytes!("../assets/icons/cable.svg"),
+    ),
+    (
+        "icons/clear.svg",
+        include_bytes!("../assets/icons/clear.svg"),
     ),
     (
         "icons/docker.svg",
@@ -168,10 +152,6 @@ const OWNED: &[(&str, &[u8])] = &[
     (
         "icons/refresh-cw.svg",
         include_bytes!("../assets/icons/refresh-cw.svg"),
-    ),
-    (
-        "icons/route.svg",
-        include_bytes!("../assets/icons/route.svg"),
     ),
     (
         "icons/server.svg",

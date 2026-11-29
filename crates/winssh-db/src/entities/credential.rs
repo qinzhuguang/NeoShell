@@ -23,7 +23,7 @@ pub struct Model {
     pub category: String,
     #[sea_orm(default_value = "")]
     pub username: String,
-    /// 密码（`password` 档有效），默认空。落库为明文，同 `hosts.password`。
+    /// 密码（`password` 档有效），默认空。存 AES-256-GCM 密文，读时由服务层解开。
     #[sea_orm(default_value = "")]
     pub password: String,
     /// 私钥算法：`ed25519` / `rsa4096` / `ecdsa-p384`，空串按 Ed25519 读回。
@@ -31,16 +31,16 @@ pub struct Model {
     pub algorithm: String,
     #[sea_orm(default_value = "")]
     pub public_key: String,
-    /// 私钥 PEM 文本（`private_key` 档有效）。
+    /// 私钥 PEM 文本（`private_key` 档有效），落库为密文。
     #[sea_orm(default_value = "")]
     pub private_key: String,
-    /// 解开私钥的口令，空串就是"这把私钥没加密"。
+    /// 解开私钥的口令，空串就是"这把私钥没加密"；落库为密文。
     #[sea_orm(default_value = "")]
     pub passphrase: String,
     /// `SHA256:...` 形式的公钥指纹。
     #[sea_orm(default_value = "")]
     pub fingerprint: String,
-    /// 令牌（`token` 档有效）。
+    /// 令牌（`token` 档有效），落库为密文。
     #[sea_orm(default_value = "")]
     pub token: String,
     /// 标签，JSON 编码的一串字符串。空串表示一个都没有。

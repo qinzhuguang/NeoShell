@@ -11,9 +11,9 @@
 //!
 //! | 写法 | 例子（端点 `https://host/dav`） | 谁用 |
 //! | --- | --- | --- |
-//! | 面板路径 | `/备份/a.txt` | 面板、服务层、备份 |
-//! | 请求路径 | `dav/%E5%A4%87%E4%BB%BD/a.txt` | 交给 `reqwest_dav` 发请求 |
-//! | href | `/dav/%E5%A4%87%E4%BB%BD/a.txt` | 服务器在 `PROPFIND` 里回的 |
+//! | 面板路径 | `/资料/a.txt` | 面板与服务层 |
+//! | 请求路径 | `dav/%E8%B5%84%E6%96%99/a.txt` | 交给 `reqwest_dav` 发请求 |
+//! | href | `/dav/%E8%B5%84%E6%96%99/a.txt` | 服务器在 `PROPFIND` 里回的 |
 //!
 //! **端点 URL 的路径就是挂载点**（[`WebdavClient::mount`]）：面板里的 `/` 就是
 //! 服务器上的 `/dav`。请求路径 = 挂载点 + 面板路径、逐段编码（[`request_path`]）；
@@ -21,7 +21,7 @@
 //!
 //! 线上踩过的坑：最早一版把挂载点只用在"减 href"上，发请求时漏拼了，于是
 //! `https://host/dav` 这种端点（alist / openlist、坚果云、Nextcloud 都是）上
-//! 每个请求都打到站点根，备份列表报 404、文件面板进不去目录。
+//! 每个请求都打到站点根，文件面板进不去目录。
 //!
 //! ## 认证
 //!
@@ -35,7 +35,6 @@ use reqwest_dav::{Auth, Client, ClientBuilder, Depth, Error as DavError};
 use rust_i18n::t;
 
 use super::settings::{AuthMode, WebdavSettings};
-use super::store::WebdavEntry;
 use winssh_sftp::path;
 
 /// 建连的上限。不含正文传输 —— 大文件传多久都行，卡死靠取消令牌打断。
@@ -62,6 +61,17 @@ pub struct WebdavClient {
     mount: String,
     /// `Auto` 那一档探出服务器要 Digest 之后，要用它重建一只客户端。
     credentials: Credentials,
+}
+
+/// 目录列表里的一条，已经折算成面板口径（路径是面板绝对路径、名字是原字符）。
+#[derive(Clone, Debug)]
+pub struct WebdavEntry {
+    pub name: String,
+    /// 面板绝对路径。
+    pub path: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub modified: Option<std::time::SystemTime>,
 }
 
 /// 重建客户端要的那几样：站点、账号密码、TLS 设置。
@@ -156,19 +166,9 @@ impl WebdavClient {
     /// 列一个目录的直接子项（`PROPFIND`，`Depth: 1`）。
     ///
     /// 服务器会把目录自己也列进来，这里滤掉；其余每一条折成面板口径的
-    /// [`WebdavEntry`]。目录不存在是错误（面板要说清楚）；备份那边要的是
-    /// "不存在就当空的"，用 [`Self::list_if_exists`]。
+    /// [`WebdavEntry`]。目录不存在是错误（面板要说清楚）。
     pub async fn list(&self, dir: &str) -> Result<Vec<WebdavEntry>> {
         self.list_raw(dir).await.map_err(relevant)
-    }
-
-    /// 同 [`Self::list`]，但目录不存在时交回 `None` 而不是报错。
-    pub async fn list_if_exists(&self, dir: &str) -> Result<Option<Vec<WebdavEntry>>> {
-        match self.list_raw(dir).await {
-            Ok(entries) => Ok(Some(entries)),
-            Err(error) if is_not_found(&error) => Ok(None),
-            Err(error) => Err(relevant(error)),
-        }
     }
 
     async fn list_raw(&self, dir: &str) -> Result<Vec<WebdavEntry>, DavError> {
@@ -338,7 +338,7 @@ pub fn mount_of(url_path: &str) -> String {
 /// 面板路径 → 请求路径：拼上挂载点、逐段编码，不带前导 `/`
 /// （`reqwest_dav` 自己会在 origin 与它之间补一个）。
 ///
-/// `/dav` + `/备份/a b.txt` → `dav/%E5%A4%87%E4%BB%BD/a%20b.txt`。
+/// `/dav` + `/资料/a b.txt` → `dav/%E8%B5%84%E6%96%99/a%20b.txt`。
 pub fn request_path(mount: &str, panel: &str) -> String {
     let full = path::normalize(&format!("{mount}/{panel}"));
     full.split('/')
@@ -376,7 +376,7 @@ pub fn panel_of_href(mount: &str, href: &str) -> String {
 /// 主机表单里那格"根目录"折成面板里的起始目录。
 ///
 /// 那一格是面板路径（相对挂载点）。但用户常常把服务器上的完整路径填进来 ——
-/// 端点 `https://host/dav`、根目录 `/dav/备份`，照字面拼就成了 `/dav/dav/备份`。
+/// 端点 `https://host/dav`、根目录 `/dav/资料`，照字面拼就成了 `/dav/dav/资料`。
 /// 填的路径以挂载点打头时，把挂载点剥掉。
 pub fn home_within(mount: &str, root: &str) -> String {
     let root = path::normalize(&format!("/{}", root.trim()));
@@ -437,8 +437,7 @@ fn build_client(credentials: &Credentials, auth: AuthMode) -> Result<Client> {
             Auth::Digest(credentials.username.clone(), credentials.password.clone())
         }
     };
-    // 不借系统代理：用户可能正开着 Clash 的系统代理，我们要的是确定的连法
-    // （同 `src/clash/` 那两处 `no_proxy()` 的理由）。
+    // 不借系统代理：文件传输使用显式配置的目标，不隐式继承系统代理设置。
     let agent = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         .danger_accept_invalid_certs(credentials.allow_invalid_certs)
@@ -531,8 +530,7 @@ pub fn describe(error: &DavError) -> String {
 /// 这个错误是不是"对端说没有这个路径"（404）。
 ///
 /// 只认 404。405 是"这个地址不接受 WebDAV 方法" —— 端点没指到挂载点时
-/// 站点根回的就是它；把它当成"不存在"，备份列表就会悄悄变成空的，用户
-/// 只会以为自己还没备份过。
+/// 站点根回的就是它；把它当成"不存在"，文件面板就会把路径错误当成空目录。
 pub fn is_not_found(error: &DavError) -> bool {
     match error {
         DavError::Decode(reqwest_dav::DecodeError::StatusMismatched(mismatch)) => {

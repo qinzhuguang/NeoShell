@@ -8,7 +8,7 @@
 //! | [`views`] | `*View` | 侧边栏里的整块内容，一次显示一个 |
 //! | [`panels`] | `*Panel` | 进 [`gpui_kit::component::dock`] 的面板，可拖拽、分屏、存布局 |
 //! | [`dialogs`] | `*Dialog` | 盖在窗口中央、要用户答复的一层 |
-//! | [`drawers`] | `*Drawer` | 从边缘拉出来的抽屉（传输队列、智能助手） |
+//! | [`drawers`] | `*Drawer` | 从边缘拉出来的抽屉（传输队列） |
 //! | [`forms`] | `*Form` | 嵌在页面/详情里的一组输入，不盖窗口、不自己收起 |
 //! | [`cards`] | `*Card` | 列表或网格里代表一条数据的那一块 |
 //! | [`menus`] | `*Menu` | 点开之后浮在内容之上的一列动作 |
@@ -38,7 +38,6 @@ mod views;
 mod windows;
 mod workspace;
 
-pub use dialogs::UpdateDialog;
 pub use theme::appearance::observe as observe_appearance;
 pub use theme::font::apply_saved as apply_font_preference;
 pub use theme::selection::apply_saved as apply_theme_preference;

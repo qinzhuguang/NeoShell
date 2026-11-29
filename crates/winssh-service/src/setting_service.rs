@@ -1,11 +1,9 @@
 //! 应用级偏好服务：`settings` 表那些"不属于某台主机、某条凭据"的设置。
 //!
-//! 现在有六项 —— 全局代理（[`crate::proxy::GlobalProxy`]）、终端字体
+//! 偏好包括全局代理（[`crate::proxy::GlobalProxy`]）、终端字体
 //! （[`crate::terminal::font::TerminalFont`]）、终端配色
 //! （[`crate::terminal::scheme`]）、终端光标闪烁（[`crate::terminal::cursor`]）、
-//! ZMODEM 收发（[`crate::zmodem::config`]）
-//! 与智能助手的供应商配置
-//! （[`crate::assistant::AssistantConfig`]）。它们的读法一样刁钻：
+//! ZMODEM 收发（[`crate::zmodem::config`]）等。它们的读法一样刁钻：
 //!
 //! - **设置窗口**在 gpui 线程上读写它们，要的是立刻拿得到、改完立刻画出来；
 //! - **拨号**发生在 tokio 那一侧（[`crate::ssh::connection`]），手上没有 `App`，
@@ -16,13 +14,11 @@
 //! 之后每次 `save_*` 两边一起写。少了缓存的话，要么让拨号那条路去查库（多一次
 //! await 与一条失败路径），要么让界面每帧查库 —— 两样都不划算。
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use gpui_kit::SharedString;
 use sea_orm::DatabaseConnection;
 
 use crate::{
-    assistant::{AssistantConfig, config as assistant_config},
-    backup::{self, BackupConfig},
     db,
     proxy::{self, GlobalProxy},
     repository::SettingRepository,
@@ -49,25 +45,14 @@ const UI_FONT_KEY: &str = "ui.font";
 const UI_THEME_KEY: &str = "ui.theme";
 /// 终端配色方案在 `settings` 表里的键。存的是方案 id 那一个词。
 const TERMINAL_SCHEME_KEY: &str = "terminal.scheme";
-/// 智能助手供应商配置在 `settings` 表里的键。存的是一份 JSON。
-const ASSISTANT_CONFIG_KEY: &str = "assistant.config";
 /// 终端光标闪烁在 `settings` 表里的键。存的是 "true" 或 "false"。
 const CURSOR_BLINK_KEY: &str = "terminal.cursor_blink";
 /// 终端右键行为在 `settings` 表里的键。存的是 "menu" 或 "paste"。
 const TERMINAL_RIGHT_CLICK_KEY: &str = "terminal.right_click";
 /// 关窗缩托盘在 `settings` 表里的键。存的是 "true" 或 "false"。
 const CLOSE_TO_TRAY_KEY: &str = "tray.close_to_tray";
-/// 数据备份同步配置在 `settings` 表里的键。存的是一份 JSON。
-const BACKUP_CONFIG_KEY: &str = "backup.config";
 /// ZMODEM 收发偏好在 `settings` 表里的键。存的是一份 JSON。
 const ZMODEM_CONFIG_KEY: &str = "terminal.zmodem";
-/// Clash 那一档 TUN 的偏好在 `settings` 表里的键。存的是一份 JSON
-/// （[`crate::clash::tun_settings::TunSettings`]）。
-const TUN_SETTINGS_KEY: &str = crate::clash::tun_settings::SETTING_KEY;
-/// 自动更新偏好在 `settings` 表里的键。存的是一份 JSON
-/// （[`crate::update::UpdatePreferences`]）。
-const UPDATE_PREFERENCES_KEY: &str = "update.preferences";
-
 /// 应用级偏好的业务入口。廉价克隆：界面各处各拿一份，共享同一条连接。
 #[derive(Clone)]
 pub struct SettingService {
@@ -109,13 +94,9 @@ impl SettingService {
                 this.load_global_proxy().await,
                 this.load_terminal_font().await,
                 this.load_terminal_scheme().await,
-                this.load_assistant_config().await,
                 this.load_cursor_blink().await,
-                this.load_backup_config().await,
                 this.load_zmodem_config().await,
-                this.load_tun_settings().await,
                 this.load_close_to_tray().await,
-                this.load_update_preferences().await,
                 this.load_terminal_right_click().await,
                 this.load_ui_font().await,
                 this.load_ui_theme().await,
@@ -134,42 +115,26 @@ impl SettingService {
             Err(error) => log::warn!("终端配色读不出来，这次运行跟随界面主题：{error:#}"),
         }
         match loaded.3 {
-            Ok(config) => assistant_config::set_global(config),
-            Err(error) => log::warn!("助手配置读不出来，这次运行按未配置处理：{error:#}"),
-        }
-        match loaded.4 {
             Ok(blink) => cursor::set_global(blink),
             Err(error) => log::warn!("光标闪烁读不出来，这次运行按出厂档处理：{error:#}"),
         }
-        match loaded.5 {
-            Ok(config) => backup::set_global(config),
-            Err(error) => log::warn!("备份同步配置读不出来，这次运行按出厂档处理：{error:#}"),
-        }
-        match loaded.6 {
+        match loaded.4 {
             Ok(config) => zmodem_config::set_global(config),
             Err(error) => log::warn!("ZMODEM 设置读不出来，这次运行按出厂档处理：{error:#}"),
         }
-        match loaded.7 {
-            Ok(settings) => crate::clash::tun_settings::set_current(settings),
-            Err(error) => log::warn!("Clash TUN 偏好读不出来，这次运行按出厂档处理：{error:#}"),
-        }
-        match loaded.8 {
+        match loaded.5 {
             Ok(close_to_tray) => crate::tray::set_global(close_to_tray),
             Err(error) => log::warn!("关窗缩托盘的开关读不出来，这次运行按出厂档处理：{error:#}"),
         }
-        match loaded.9 {
-            Ok(preferences) => crate::update::set_global(preferences),
-            Err(error) => log::warn!("更新偏好读不出来，这次运行按出厂档处理：{error:#}"),
-        }
-        match loaded.10 {
+        match loaded.6 {
             Ok(mode) => right_click::set_global(mode),
             Err(error) => log::warn!("终端右键行为读不出来，这次运行按右键菜单处理：{error:#}"),
         }
-        match loaded.11 {
+        match loaded.7 {
             Ok(picked) => ui_font::set_global(picked),
             Err(error) => log::warn!("界面字体读不出来，这次运行按平台默认处理：{error:#}"),
         }
-        match loaded.12 {
+        match loaded.8 {
             Ok(name) => ui_theme::set_global(name),
             Err(error) => log::warn!("界面主题读不出来，这次运行跟随系统深浅：{error:#}"),
         }
@@ -311,33 +276,6 @@ impl SettingService {
         .await
     }
 
-    /// 库里那份智能助手配置。没写过就是出厂档（未配置、每条命令都送审）。
-    pub async fn load_assistant_config(&self) -> Result<AssistantConfig> {
-        let this = self.clone();
-        db::run(async move {
-            let raw = this.repo.get(&this.db, ASSISTANT_CONFIG_KEY).await?;
-            Ok(assistant_config::decode(&raw.unwrap_or_default()))
-        })
-        .await
-    }
-
-    /// 写回智能助手配置，并同时换掉进程里那份缓存。
-    ///
-    /// 缓存先换，理由和 [`Self::save_global_proxy`] 一样：设置页改完这一格，
-    /// 助手抽屉那边下一次"发送"就该按新的走。
-    pub async fn save_assistant_config(&self, config: AssistantConfig) -> Result<()> {
-        assistant_config::set_global(config.clone());
-        let this = self.clone();
-        let encoded = assistant_config::encode(&config);
-        db::run(async move {
-            this.repo
-                .set(&this.db, ASSISTANT_CONFIG_KEY, &encoded)
-                .await
-                .map_err(Into::into)
-        })
-        .await
-    }
-
     /// 库里那份光标闪烁设置。没写过就是出厂档（闪烁）。
     pub async fn load_cursor_blink(&self) -> Result<bool> {
         let this = self.clone();
@@ -414,35 +352,6 @@ impl SettingService {
         .await
     }
 
-    /// 库里那份数据备份同步配置。没写过就是出厂档（未开启）。
-    pub async fn load_backup_config(&self) -> Result<BackupConfig> {
-        let this = self.clone();
-        db::run(async move {
-            let raw = this.repo.get(&this.db, BACKUP_CONFIG_KEY).await?;
-            match raw {
-                Some(json) if !json.trim().is_empty() => {
-                    serde_json::from_str(&json).context("解析备份配置失败")
-                }
-                _ => Ok(BackupConfig::default()),
-            }
-        })
-        .await
-    }
-
-    /// 写回数据备份同步配置，并同时换掉进程里那份缓存。
-    pub async fn save_backup_config(&self, config: BackupConfig) -> Result<()> {
-        backup::set_global(config.clone());
-        let this = self.clone();
-        let encoded = serde_json::to_string(&config)?;
-        db::run(async move {
-            this.repo
-                .set(&this.db, BACKUP_CONFIG_KEY, &encoded)
-                .await
-                .map_err(Into::into)
-        })
-        .await
-    }
-
     /// 库里那份 ZMODEM 偏好。没写过就是出厂档（开着、接收先问、跟随系统
     /// 下载目录）。
     pub async fn load_zmodem_config(&self) -> Result<zmodem_config::ZmodemConfig> {
@@ -465,66 +374,6 @@ impl SettingService {
         db::run(async move {
             this.repo
                 .set(&this.db, ZMODEM_CONFIG_KEY, &encoded)
-                .await
-                .map_err(Into::into)
-        })
-        .await
-    }
-
-    /// 库里那份 Clash TUN 偏好。没写过就是出厂档（system / winssh-tun /
-    /// 1500 / 路由与出口自动）。
-    pub async fn load_tun_settings(&self) -> Result<crate::clash::TunSettings> {
-        let this = self.clone();
-        db::run(async move {
-            let raw = this.repo.get(&this.db, TUN_SETTINGS_KEY).await?;
-            match raw {
-                Some(json) if !json.trim().is_empty() => {
-                    serde_json::from_str(&json).context("解析 Clash TUN 偏好失败")
-                }
-                _ => Ok(crate::clash::TunSettings::default()),
-            }
-        })
-        .await
-    }
-
-    /// 写回 Clash TUN 偏好，并同时换掉进程里那份缓存（`tun_settings::set_current`）。
-    /// 下一次起实例 / 下一次 `Reload` 就按新的拼 `config.yaml`。
-    pub async fn save_tun_settings(&self, settings: crate::clash::TunSettings) -> Result<()> {
-        crate::clash::tun_settings::set_current(settings.clone());
-        let this = self.clone();
-        let encoded = serde_json::to_string(&settings)?;
-        db::run(async move {
-            this.repo
-                .set(&this.db, TUN_SETTINGS_KEY, &encoded)
-                .await
-                .map_err(Into::into)
-        })
-        .await
-    }
-
-    /// 库里那份自动更新偏好。没写过就是出厂档（自动检查开着、没跳过任何版本）。
-    pub async fn load_update_preferences(&self) -> Result<crate::update::UpdatePreferences> {
-        let this = self.clone();
-        db::run(async move {
-            let raw = this.repo.get(&this.db, UPDATE_PREFERENCES_KEY).await?;
-            Ok(crate::update::decode(&raw.unwrap_or_default()))
-        })
-        .await
-    }
-
-    /// 写回自动更新偏好，并同时换掉进程里那份缓存。
-    ///
-    /// 缓存先换：设置里改完这一格，下一次启动检查就该按新的走，而落库是异步的。
-    pub async fn save_update_preferences(
-        &self,
-        preferences: crate::update::UpdatePreferences,
-    ) -> Result<()> {
-        crate::update::set_global(preferences.clone());
-        let this = self.clone();
-        let encoded = crate::update::encode(&preferences);
-        db::run(async move {
-            this.repo
-                .set(&this.db, UPDATE_PREFERENCES_KEY, &encoded)
                 .await
                 .map_err(Into::into)
         })

@@ -100,7 +100,8 @@ fn main() {
         };
         let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
         match parse_theme(&raw, &stem) {
-            Ok(entry) => entries.push(entry),
+            Ok(Some(entry)) => entries.push(entry),
+            Ok(None) => {}
             Err(reason) => println!("cargo:warning=主题 {stem} 跳过：{reason}"),
         }
     }
@@ -120,8 +121,9 @@ fn main() {
     fs::write(&out_path, render(&entries)).expect("写 imported_schemes.rs 失败");
 }
 
-/// 一套主题 TOML → 一条 `Entry`。解析或校验不过就整题跳过，报给构建日志。
-fn parse_theme(raw: &str, stem: &str) -> Result<Entry, String> {
+/// 一套主题 TOML → 一条 `Entry`。解析错误会报给构建日志；无法可靠显示的
+/// 主题按预期筛掉，不作为构建警告。
+fn parse_theme(raw: &str, stem: &str) -> Result<Option<Entry>, String> {
     let file: ThemeFile = toml::from_str(raw).map_err(|err| err.to_string())?;
 
     let background = hex(&file.colors.primary.background, "底色")?;
@@ -149,12 +151,14 @@ fn parse_theme(raw: &str, stem: &str) -> Result<Entry, String> {
         };
     }
 
+    // Keep themes with invisible ANSI bright-black text out of the generated table.
     if ansi16[8] == background {
-        return Err("高亮黑与底色相同，\\x1b[90m 会整段隐形".into());
+        return Ok(None);
     }
 
+    // A low-contrast selection wash is a known theme incompatibility, not a build error.
     if wash_contrast(background) < 1.5 {
-        return Err("选中洗色与底色分不开，选区在这套主题上隐形".into());
+        return Ok(None);
     }
 
     let caret = file
@@ -164,7 +168,7 @@ fn parse_theme(raw: &str, stem: &str) -> Result<Entry, String> {
         .and_then(|cursor| cursor.cursor.as_deref())
         .and_then(|value| hex(value, "光标").ok());
 
-    Ok(Entry {
+    Ok(Some(Entry {
         id: stem.to_string(),
         name: display_name(raw, &stem),
         background,
@@ -172,7 +176,7 @@ fn parse_theme(raw: &str, stem: &str) -> Result<Entry, String> {
         caret,
         ansi16,
         light: is_light(background),
-    })
+    }))
 }
 
 /// `'#RRGGBB'` → `0xRRGGBB`。alacritty 的色值就这一种写法，别的（CellForeground

@@ -1,12 +1,6 @@
 //! Windows 构建要补的几件事：把主线程的栈开大；把虚拟网卡要的 `wintun.dll`
 //! 摆到 exe 旁边（见 [`copy_wintun`]）。图标与版本信息那段 `winres` 不必解释。
 //!
-//! Clash 那一档要的 mihomo 内核**不在这里摆** —— 订阅页会在缺内核时引导用户
-//! 下载到用户数据目录（见 `src/clash/downloader.rs` 与
-//! `src/ui/dialogs/mihomo_download.rs`），`clash::runtime::binary_path` 会去那里找。
-//! 构建期不掺和：那份二进制体积大、更新快，还是用户按自己的判断挑的版本，
-//! 塞进安装包既不合适也管不过来。
-//!
 //! ## 主线程的栈
 //!
 //! MSVC 链接器给可执行文件的默认栈是 **1 MiB**（PE 头里的
@@ -60,7 +54,7 @@ fn main() {
     {
         // macOS 上 broker 是 launchd 守护（见 `src/bin/broker.rs` 的模块文档），
         // `cargo run` / `cargo test` 时它要在 exe 旁边能找到 ——
-        // `clash::broker::broker_binary_path` 找的就是这两个位置。
+        // `winssh-broker-client` 找的就是这两个位置。
         copy_broker_sidecar();
     }
 
@@ -118,11 +112,10 @@ fn copy_wintun() {
 }
 
 /// macOS 那一份。broker 被 `cargo build` 编出来之后由这里拷到 exe 旁边，
-/// 让 `clash::broker::broker_binary_path` 在开发期也能找到。它在打包出来
+/// 让 `winssh-broker-client` 在开发期也能找到 broker。它在打包出来
 /// 的 `.app` 里就不该用这个位置 —— 打包脚本（`scripts/bundle-macos.sh`）
 /// 会把它放到 `Contents/Library/LaunchServices/` 去，那才是 macOS 上
-/// helper 该在的位置（这块的位置约定见 `clash::broker::broker_binary_path`
-/// 的注释）。
+/// helper 该在的位置（这块的位置约定见 `winssh-broker-client` 的注释）。
 #[cfg(target_os = "macos")]
 fn copy_broker_sidecar() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -130,7 +123,7 @@ fn copy_broker_sidecar() {
     let Ok(out_dir) = std::env::var("OUT_DIR") else {
         return;
     };
-    let Some(profile) = Path::new(&out_dir).ancestors().nth(3).map(PathBuf::from) else {
+    let Some(profile) = profile_dir_from_out_dir(Path::new(&out_dir)).map(Path::to_path_buf) else {
         return;
     };
     let source = profile.join("winssh-broker");
@@ -160,13 +153,21 @@ fn copy_broker_sidecar() {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn profile_dir_from_out_dir(out_dir: &Path) -> Option<&Path> {
+    out_dir
+        .ancestors()
+        .find(|ancestor| ancestor.file_name() == Some(std::ffi::OsStr::new("build")))
+        .and_then(Path::parent)
+}
+
 /// 把一份随包带的文件拷到这次构建的 exe 旁边。
 ///
 /// 拷两处：`target/[<triple>/]<profile>/`（`cargo run` 与发版打包拿的 exe 在
-/// 这儿）和它下面的 `deps/`（`cargo test` 起的测试 exe 在这儿）。输出目录没有
-/// 环境变量可读，从 `OUT_DIR`（`<profile>/build/winssh-pro-<hash>/out`）往上数
-/// 三层是通行做法。内容没变就不重写：应用开着时那份文件被映射着（dll），
-/// 写不进去。
+/// 这儿）和它下面的 `deps/`（`cargo test` 起的测试 exe 在这儿）。从 `OUT_DIR`
+/// 找到名为 `build` 的祖先目录，其父级就是 profile 根目录；这样兼容 Cargo
+/// 将 crate 哈希目录拆成独立层级后的布局。内容没变就不重写：应用开着时那份
+/// 文件被映射着（dll），写不进去。
 ///
 /// 唯一的调用方是 [`copy_wintun`]，那份 dll 是**必须有**的（缺了虚拟网卡那
 /// 一档直接跑不起来），所以读不到源文件就 panic —— 让构建当场失败，比默默
@@ -185,10 +186,8 @@ fn copy_sidecar(source: &Path, name: &str) {
     };
 
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo 总会给构建脚本 OUT_DIR"));
-    let profile_dir = out_dir
-        .ancestors()
-        .nth(3)
-        .expect("OUT_DIR 应当形如 <profile>/build/<包>-<hash>/out");
+    let profile_dir =
+        profile_dir_from_out_dir(&out_dir).expect("OUT_DIR 应当位于 profile 下的 build 目录中");
     for dir in [profile_dir.to_path_buf(), profile_dir.join("deps")] {
         let target = dir.join(name);
         if std::fs::read(&target).is_ok_and(|existing| existing == bytes) {

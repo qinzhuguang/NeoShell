@@ -161,8 +161,8 @@ pub struct Credential {
     pub username: SharedString,
     /// 密码（`kind == Password` 时有效）。
     ///
-    /// 和 [`crate::host::Host::password`] 一样落库为明文，演示环境暂如此；
-    /// 生产应走系统钥匙串或加密存储。
+    /// 和 `private_key` / `passphrase` / `token` 一样，领域层里是明文，
+    /// 服务层落库前加密（见 `winssh_service::credential_crypto`）。
     pub password: SharedString,
     /// 私钥算法（`kind == PrivateKey` 时有效）。
     pub algorithm: KeyAlgorithm,

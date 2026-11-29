@@ -90,7 +90,7 @@ pub struct DockerContainerPanel {
     focus_handle: FocusHandle,
     /// 挂进 Dock 后所在的标签组（关自己用），[`BasePanel::on_added_to`] 里接住。
     group: Option<WeakEntity<TabGroup>>,
-    /// 打开本标签页的那条终端会话（宿主标签）。右栏功能面板与助手靠它认回
+    /// 打开本标签页的那条终端会话（宿主标签）。右栏功能面板靠它认回
     /// 那台主机——否则活动中心变成本面板时右栏会整片空掉。
     host_tab: Option<WeakEntity<TerminalPanel>>,
 }
@@ -164,7 +164,7 @@ impl DockerContainerPanel {
         self.host_tab = Some(tab);
     }
 
-    /// 宿主终端标签的弱句柄；右栏/助手据此认回那台主机。
+    /// 宿主终端标签的弱句柄；右栏据此认回那台主机。
     pub(crate) fn host_tab(&self) -> Option<WeakEntity<TerminalPanel>> {
         self.host_tab.clone()
     }

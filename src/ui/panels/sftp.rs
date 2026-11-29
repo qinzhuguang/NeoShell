@@ -72,7 +72,6 @@ use crate::ui::{
     theme::AppIcon,
 };
 use crate::{
-    assistant::SessionTarget,
     host::Host,
     service::{
         FileService, HostService, LocalFileService, RemoteCopyJob, ServerCopyJob, ServerMoveJob,
@@ -1170,9 +1169,9 @@ pub struct SftpPanel {
     /// 或者还没连上，都不该画一张假的文件表。
     service: Option<FileService>,
     /// 这条会话的 SSH 连接（只有 SFTP 这一档有）。从这一栏打开的文件编辑
-    /// 标签页要带着它：切到编辑页时，智能助手的"当前会话"仍停在这台机器上
-    /// （见 [`SftpEditorPanel::new`]）。FTP / S3 / WebDAV 没有一条 SSH 连接
-    /// 可借，一直是 `None`。
+    /// 标签页要带着它：切到编辑页时仍能回到打开它的 SSH 主机
+    /// （见 [`SftpEditorPanel::new`]）。FTP / S3 / WebDAV 没有一条 SSH 连接可借，
+    /// 一直是 `None`。
     ssh: Option<Arc<Handle<SshHandler>>>,
     /// 宿主所在的 Dock。跨会话复制要从这里数出**其它**已连接的会话；面板自己
     /// 嵌在宿主标签页里，够不到 Dock，只能由宿主建好后经 [`Self::bind_dock_area`]
@@ -1246,13 +1245,13 @@ pub struct SftpPanel {
     copied_task: Task<()>,
 
     /// 工具条上那颗提权按钮临时改过的开法。`None` 是照主机设置走；只管这一个
-    /// 面板，不落库，智能助手也不看它（见 [`crate::service::sftp_launch`]）。
+    /// 面板，不落库（见 [`crate::service::sftp_launch`]）。
     /// 宿主重连时经 [`Self::launch`] 带上它，断线重连回来还是提过权的。
     sftp_mode: Option<SftpLaunchMode>,
     /// 正在按提权按钮的意思重开通道。按钮转圈、不许连点。
     elevating: bool,
-    /// sudo 要密码而手上没有时问人的钩子，问话弹在这扇窗口上。宿主开通道、
-    /// 终端交给助手的那份开法都从这里拿，同一台主机输一次密码大家共用。
+    /// sudo 要密码而手上没有时问人的钩子，问话弹在这扇窗口上。宿主开通道与
+    /// 终端的 SFTP 传输都从这里拿，同一台主机输一次密码大家共用。
     sudo_ask: SudoAsk,
 
     focus_handle: FocusHandle,
@@ -1684,16 +1683,9 @@ impl SftpPanel {
         sftp_launch(&self.host, self.sftp_mode, Some(self.sudo_ask.clone()))
     }
 
-    /// 只照主机设置、不看提权按钮的那一份 —— 交给智能助手传文件用。
-    /// 问密码的钩子还是这一栏的：同一台主机输过一次，两边共用。
-    pub fn host_launch(&self) -> SftpLaunch {
-        sftp_launch(&self.host, None, Some(self.sudo_ask.clone()))
-    }
-
     /// 宿主把这台机器的 SSH 连接借给这一栏。
     ///
-    /// 从这栏打开的文件编辑页要带着它 —— 切到那个标签页时，智能助手的
-    /// "当前会话"仍停在这台上（见 [`Self::session_target`]）。
+    /// 从这栏打开的文件编辑页要带着它，以便为跨会话复制定位其他会话。
     pub fn bind_session(&mut self, handle: Arc<Handle<SshHandler>>) {
         self.ssh = Some(handle);
     }
@@ -1725,24 +1717,6 @@ impl SftpPanel {
             return;
         }
         self.reload_in_place(dir, window, cx);
-    }
-
-    /// 这一栏手上那台机器，够给文件编辑标签页当"服务器标识"。
-    ///
-    /// 只有 SFTP 这一档有：FTP / S3 / WebDAV 没有一条 SSH 连接可借，
-    /// 那种编辑页在助手眼里就是"没有服务器标识"，退回原来的无会话态。
-    fn session_target(&self) -> Option<SessionTarget> {
-        if !matches!(self.service.as_ref(), Some(FileService::Sftp(_))) {
-            return None;
-        }
-        Some(SessionTarget {
-            id: self.host.id.clone(),
-            name: self.host.name.clone(),
-            login: format!("{}@{}", self.host.user, self.host.hostname).into(),
-            platform: self.host.platform.clone(),
-            handle: self.ssh.clone()?,
-            sftp: self.host_launch(),
-        })
     }
 
     /// 按某一档开法重开时要的那一份（提权按钮）。
@@ -2590,11 +2564,8 @@ impl SftpPanel {
         };
         let directory = self.remote_path.clone();
         let panel = cx.entity().downgrade();
-        // 这页文件属于哪台机器：从某台主机的 SFTP 栏里打开的就带着那台主机的
-        // 目标，切过去时智能助手不会把会话跟丢。
-        let session = self.session_target();
         // 工具栏左端的标识：名字 + 地址。四种文件协议都画（S3 / WebDAV 的地址
-        // 是端点 URL，`Host::address` 自己分档），不依赖助手那条 SSH 会话。
+        // 是端点 URL，`Host::address` 自己分档）。
         let server = ServerIdentity {
             name: self.host.name.clone(),
             address: self.host.address().into(),
@@ -2613,7 +2584,6 @@ impl SftpPanel {
                 entry.path.clone(),
                 entry.name.clone(),
                 Some(server),
-                session,
                 on_saved,
                 window,
                 cx,
