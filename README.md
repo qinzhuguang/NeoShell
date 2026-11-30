@@ -10,7 +10,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](https://github.com/qinzhuguang/neoshell)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[neoshell.net](https://neoshell.net) · [Releases](https://github.com/qinzhuguang/neoshell/releases) · [Issues](https://github.com/qinzhuguang/neoshell/issues)
+[官网](https://qinzhuguang.github.io/neoshell-website/) · [Releases](https://github.com/qinzhuguang/NeoShell/releases) · [Issues](https://github.com/qinzhuguang/NeoShell/issues)
 
 <img src="docs/screenshot-workspace.png" width="900" alt="NeoShell 主工作区：终端、资源监控与 SFTP" />
 
