@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NeoShell — 跨平台 SSH 客户端</title>
+<meta name="description" content="NeoShell 是基于 Rust + GPUI 的跨平台桌面 SSH 客户端，原生渲染，目标 120fps。" />
+<style>
+  :root {
+    --chrome: #0a0a0a;
+    --surface: #151515;
+    --surface-strong: #1b1b1b;
+    --border: #262626;
+    --fg: #f5f5f5;
+    --soft: #d4d4d4;
+    --idle: #8a8a8a;
+    --blue: #2563eb;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --radius: 10px;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--chrome); color: var(--soft); font-family: var(--sans); line-height: 1.7; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header { position: sticky; top: 0; z-index: 10; background: #0a0a0ae6; backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  header .wrap { height: 64px; display: flex; align-items: center; gap: 12px; }
+  header img { width: 30px; height: 30px; }
+  header .brand { font-size: 16px; font-weight: 600; color: var(--fg); letter-spacing: .2px; }
+  header .sp { flex: 1; }
+  header nav { display: flex; gap: 24px; font-size: 13px; color: var(--idle); }
+  header nav a:hover { color: var(--fg); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid transparent; cursor: pointer; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-ghost { border-color: var(--border); color: var(--fg); background: var(--surface); }
+  .btn-ghost:hover { background: var(--surface-strong); }
+
+  .hero { padding: 96px 0 72px; text-align: center; }
+  .hero img.logo { width: 96px; height: 96px; margin-bottom: 24px; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.15; font-weight: 700; color: var(--fg); letter-spacing: -1.5px; }
+  .hero h1 span { color: var(--blue); }
+  .hero .tagline { margin: 22px auto 0; max-width: 620px; font-size: 17px; color: var(--idle); }
+  .hero .actions { margin-top: 36px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .badges { margin-top: 28px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 11px; color: var(--idle); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 12px; }
+
+  .shot { margin: 0 auto 88px; max-width: 1000px; }
+  .shot img { width: 100%; border: 1px solid var(--border); border-radius: 12px; display: block; background: var(--surface); }
+
+  section { padding: 0 0 88px; }
+  .section-title { font-size: 28px; color: var(--fg); font-weight: 650; letter-spacing: -.4px; }
+  .section-sub { margin-top: 10px; color: var(--idle); font-size: 14px; }
+  .grid { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  .card h3 { color: var(--fg); font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .card h3::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--blue); flex: none; }
+  .card p { margin-top: 10px; font-size: 13.5px; color: var(--idle); }
+
+  .platforms .grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .platform { text-align: center; }
+  .platform .os { font-size: 20px; font-weight: 650; color: var(--fg); }
+  .platform .pkg { font-family: var(--mono); font-size: 12px; color: var(--green); margin: 8px 0 16px; }
+  .platform .btn { width: 100%; }
+
+  .features-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 36px; }
+  .gallery { display: grid; gap: 16px; }
+  .gallery img { width: 100%; border: 1px solid var(--border); border-radius: var(--radius); }
+
+  footer { border-top: 1px solid var(--border); padding: 40px 0 56px; color: var(--faint, #737373); font-size: 12.5px; }
+  footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+  footer .sp { flex: 1; }
+  footer a:hover { color: var(--fg); }
+
+  @media (max-width: 640px) {
+    header nav { display: none; }
+    .hero { padding: 64px 0 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <img src="logo.svg" alt="NeoShell" />
+    <span class="brand">NeoShell</span>
+    <span class="sp"></span>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#preview">预览</a>
+      <a href="#download">下载</a>
+    </nav>
+    <a class="btn btn-primary" href="https://github.com/qinzhuguang/NeoShell/releases/latest">下载</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <img class="logo" src="logo.svg" alt="NeoShell" />
+    <h1>一个窗口，<span>连接一切</span></h1>
+    <p class="tagline">跨平台桌面 SSH 客户端。Rust + GPUI 原生渲染，终端、监控、文件传输与远程桌面同屏协作，渲染目标 120fps。</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/qinzhuguang/NeoShell/releases/latest">下载最新版</a>
+      <a class="btn btn-ghost" href="https://github.com/qinzhuguang/NeoShell">查看源码</a>
+    </div>
+    <div class="badges">
+      <span class="badge">Windows · macOS · Linux</span>
+      <span class="badge">Rust + GPUI</span>
+      <span class="badge">120fps target</span>
+      <span class="badge">Apache-2.0</span>
+    </div>
+  </div>
+
+  <div class="shot"><img src="screenshot-workspace.png" alt="NeoShell 主工作区：终端、资源监控与 SFTP" /></div>
+
+  <section id="features">
+    <h2 class="section-title">功能</h2>
+    <p class="section-sub">把日常远程工作收进同一个原生窗口。</p>
+    <div class="grid">
+      <div class="card"><h3>原生终端</h3><p>终端内核是 zed 同款的 alacritty_terminal，VT 解析、屏幕缓冲与 PTY 全部走 GPU 渲染。</p></div>
+      <div class="card"><h3>多协议统一管理</h3><p>SSH、SFTP、Telnet、串口、VNC、RDP、FTP、WebDAV、S3 在一个窗口里管理。</p></div>
+      <div class="card"><h3>文件传输</h3><p>拖拽上传下载、断点续传与 Zmodem（rz/sz），SFTP 面板内嵌文本编辑器。</p></div>
+      <div class="card"><h3>凭据保险箱</h3><p>密码、私钥、令牌分档存放，建主机时取用；支持密码生成器与 SSH 密钥对生成。</p></div>
+      <div class="card"><h3>网络与跳转</h3><p>ProxyJump 跳板机、SOCKS5 代理，本地/远程/动态三类端口转发，配置跟随主机保存。</p></div>
+      <div class="card"><h3>内嵌 EasyTier 组网</h3><p>网络就绪后主机自动经虚拟网络接入，无需额外客户端。</p></div>
+      <div class="card"><h3>实时主机监控</h3><p>CPU、内存、磁盘、网络吞吐与进程列表，随会话实时刷新。</p></div>
+      <div class="card"><h3>Docker 与 Swarm</h3><p>经现有 SSH 会话接 Engine API：容器/镜像/日志/统计/文件，服务/节点/任务与扩缩容。</p></div>
+      <div class="card"><h3>效率工具</h3><p>命令片段库、事件日志、主机分组与凭据本地导出。</p></div>
+    </div>
+  </section>
+
+  <section id="preview">
+    <h2 class="section-title">界面预览</h2>
+    <p class="section-sub">深色主题，信息密度与可读性兼顾。</p>
+    <div class="features-split">
+      <div class="gallery">
+        <img src="screenshot-docker.png" alt="Docker 容器详情与流式日志" />
+        <img src="screenshot-vault.png" alt="凭据保险箱窗口" />
+      </div>
+      <div class="card">
+        <h3>为高密度工作设计</h3>
+        <p>左侧固定活动栏切换视图，中间 Dock 可拖拽分屏，终端、监控与 SFTP 同屏布局可保存。主机按分组管理，凭据按类型分档，常用操作都在两三次点击内。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="platforms" id="download">
+    <h2 class="section-title">下载</h2>
+    <p class="section-sub">选择你的平台。所有安装包均来自 GitHub Releases。</p>
+    <div class="grid">
+      <div class="card platform">
+        <div class="os">Windows</div>
+        <div class="pkg">.exe installer</div>
+        <a class="btn btn-primary" href="https://github.com/qinzhuguang/NeoShell/releases/latest">获取安装包</a>
+      </div>
+      <div class="card platform">
+        <div class="os">macOS</div>
+        <div class="pkg">.dmg · Apple Silicon / Intel</div>
+        <a class="btn btn-primary" href="https://github.com/qinzhuguang/NeoShell/releases/latest">获取安装包</a>
+      </div>
+      <div class="card platform">
+        <div class="os">Linux</div>
+        <div class="pkg">.deb · .rpm</div>
+        <a class="btn btn-primary" href="https://github.com/qinzhuguang/NeoShell/releases/latest">获取安装包</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 NeoShell Contributors · Apache-2.0</span>
+    <span class="sp"></span>
+    <a href="https://github.com/qinzhuguang/NeoShell">GitHub</a>
+    <a href="https://github.com/qinzhuguang/NeoShell/issues">Issues</a>
+    <a href="https://github.com/qinzhuguang/NeoShell/releases">Releases</a>
+  </div>
+</footer>
+
+</body>
+</html>
