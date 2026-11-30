@@ -67,6 +67,8 @@ SetupIconFile=..\assets\app-icon.ico
 ; 安装程序文件本身的图标（资源管理器里看 setup.exe，以及 UAC 提示框里的图标）。
 ; 主 exe 里已用 winres 嵌 assets/app-icon.ico（见 build.rs），只影响已安装的
 ; neoshell.exe 与开始菜单快捷方式；不影响安装包文件图标，必须在这里指。
+; 这份 ico 必须带 16/32/48 等小尺寸位图条目：只有一张 256x256 PNG 时 Inno 虽能
+; 编译通过，资源管理器取不到小图标，setup.exe 会显示默认图标而不是我们的 logo。
 UninstallDisplayIcon=..\assets\app-icon.ico
 ; "应用和功能"里卸载项的图标，同上。
 
