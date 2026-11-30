@@ -51,7 +51,7 @@ use crate::ui::{
 use rust_i18n::t;
 
 actions!(
-    winssh,
+    neoshell,
     [
         /// 打开命令面板；已经开着就收起。
         ToggleCommandPalette,
@@ -75,7 +75,7 @@ actions!(
 );
 
 /// Dock 布局的持久化标识与版本。改变默认布局时提升版本号。
-const DOCK_ID: &str = "winssh-main-dock";
+const DOCK_ID: &str = "neoshell-main-dock";
 /// 4：右侧会话工具从 Dock 移出，布局不再保存右侧 Dock。
 const DOCK_VERSION: usize = 4;
 
@@ -622,7 +622,7 @@ impl Workspace {
                             .flex_shrink_0()
                             .text_sm()
                             .font_semibold()
-                            .child("WinSSH Pro"),
+                            .child("NeoShell"),
                     ),
             )
             .child(

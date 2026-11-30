@@ -673,7 +673,7 @@ fn clamp_u8(value: i32) -> u8 {
 /// the textbook products (`cr * 91881`, `cb * 116130`, the `cb`/`cr` sum)
 /// overflow i32.
 ///
-/// PATCH(winssh-pro): upstream widened to i64, which no SIMD target multiplies
+/// PATCH(neoshell): upstream widened to i64, which no SIMD target multiplies
 /// cheaply, so this loop stayed scalar. Each coefficient is split at a multiple
 /// of 2^16 instead — `91881 = 65536 + 26345`, `46802 = 65536 - 18734`,
 /// `116130 = 2 * 65536 - 14942` — and the multiple leaves the `>> 16` as a
@@ -1043,7 +1043,7 @@ impl TileState {
         }
 
         // YCbCr to RGBA conversion.
-        // PATCH(winssh-pro): whole-pixel chunks zipped with the three planes, so
+        // PATCH(neoshell): whole-pixel chunks zipped with the three planes, so
         // the loop carries no index arithmetic or bounds checks and the i32
         // conversion above vectorizes.
         let (rgba, _) = pixels[..64 * 64 * 4].as_chunks_mut::<4>();
@@ -1294,7 +1294,7 @@ fn charge_region_clipping_work(used: &mut usize, units: usize) -> Result<(), Pro
 /// ```
 pub struct ProgressiveDecoder {
     surfaces: BTreeMap<u16, SurfaceTiles>,
-    // PATCH(winssh-pro): values are `Box<DecDwtQ>` (24KB) so BTreeMap nodes hold an
+    // PATCH(neoshell): values are `Box<DecDwtQ>` (24KB) so BTreeMap nodes hold an
     // 8-byte pointer; inserting/rebalancing no longer memmoves 24KB per tile.
     references: BTreeMap<SubBandDiffingTileKey, Box<DecDwtQ>>,
     frame_tiles: BTreeMap<u16, BTreeSet<(u16, u16)>>,
@@ -1302,8 +1302,8 @@ pub struct ProgressiveDecoder {
     surface_context_flags: BTreeMap<u16, bool>,
 }
 
-// PATCH(winssh-pro): profiling counters（`WINSSH_RDP_PROF=1` 时累加，否则零开销）。
-// 上层（winssh-rdp 的 `Prof`）读这两个累计值，换算「解码帧率 / 重建次数」与呈现帧率
+// PATCH(neoshell): profiling counters（`NEOSHELL_RDP_PROF=1` 时累加，否则零开销）。
+// 上层（neoshell-rdp 的 `Prof`）读这两个累计值，换算「解码帧率 / 重建次数」与呈现帧率
 // 对比，量「跨帧合并延迟重建」的收益空间：recon/tile≈1 说明帧内无冗余，收益只能来自
 // 解码帧率 > 呈现帧率（被丢弃帧的重建）。逐文件理由见 PATCHES.md。
 mod prof {
@@ -1312,7 +1312,7 @@ mod prof {
     static RECON: AtomicU64 = AtomicU64::new(0);
     static FRAMES: AtomicU64 = AtomicU64::new(0);
     fn enabled() -> bool {
-        *ENABLED.get_or_init(|| std::env::var_os("WINSSH_RDP_PROF").is_some())
+        *ENABLED.get_or_init(|| std::env::var_os("NEOSHELL_RDP_PROF").is_some())
     }
     #[inline]
     pub(super) fn recon() {
@@ -1634,7 +1634,7 @@ fn progressive_quant_for(
         })
 }
 
-/// PATCH(winssh-pro): store a tile's DWT coefficients as a sub-band diffing
+/// PATCH(neoshell): store a tile's DWT coefficients as a sub-band diffing
 /// reference. Reuses the existing heap allocation for a known tile (overwrite
 /// in place) so steady-state scrolling does not alloc/free 24KB per tile; only
 /// a tile seen for the first time allocates.
@@ -2782,7 +2782,7 @@ mod tests {
         }
     }
 
-    // PATCH(winssh-pro): the i32 conversion must not drift from the i64 formula it
+    // PATCH(neoshell): the i32 conversion must not drift from the i64 formula it
     // replaced by even one level — a tile is rebuilt from the same coefficients on
     // every refinement pass, and a pixel that flips between two values shimmers.
     #[test]

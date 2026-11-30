@@ -1,4 +1,4 @@
-//! WinSSH Pro：跨平台原生 SSH 客户端。
+//! NeoShell：跨平台原生 SSH 客户端。
 
 // Windows 上 release 版走 GUI 子系统：双击 exe 不再带出一个控制台黑框。
 // debug 版留着控制台，`RUST_LOG` 的日志照旧打在那里。子进程那边各处已
@@ -57,7 +57,7 @@ rust_i18n::i18n!("locales", fallback = "en");
 fn main() {
     // 装上日志后端。`log::warn!` / `log::info!` 在代码里到处都是，而
     // `log` 没有后端时它们**一条都不出来** —— 排"中文剪贴板乱码"这类
-    // "对端到底是什么货色"的问题，看的就是这些行（`RUST_LOG=winssh_pro=info`
+    // "对端到底是什么货色"的问题，看的就是这些行（`RUST_LOG=neoshell=info`
     // 能看到 VNC 剪贴板走的是扩展还是经典、按哪种字符集编解）。出厂只放
     // warn 以上，日常跑起来和以前一样安静。
     // `try_init` 而不是 `init`：谁（将来的某个库）先装过一个，这里就让位，
@@ -77,9 +77,9 @@ fn main() {
             Ok(single_instance::Startup::Primary(instance)) => Some(instance),
             Ok(single_instance::Startup::AlreadyRunning { woke }) => {
                 if woke {
-                    log::info!("已经有一份 WinSSH Pro 在跑，已把它唤到前面");
+                    log::info!("已经有一份 NeoShell 在跑，已把它唤到前面");
                 } else {
-                    log::warn!("已经有一份 WinSSH Pro 在跑，但没能把它唤到前面");
+                    log::warn!("已经有一份 NeoShell 在跑，但没能把它唤到前面");
                 }
                 return;
             }
@@ -168,7 +168,7 @@ fn main() {
         window
             .update(cx, |_, window, cx| {
                 window.activate_window();
-                window.set_window_title("WinSSH Pro");
+                window.set_window_title("NeoShell");
                 // 系统深浅设置在 Linux 上是开窗之后才送达的，订阅之后补上。
                 ui::observe_appearance(window, cx).detach();
                 // 点关闭时先问一句：缩到托盘还是真退出。这条判断与标题栏那个

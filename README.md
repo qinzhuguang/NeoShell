@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="assets/logo.png" width="88" alt="WinSSH Pro" />
+<img src="assets/logo.svg" width="88" alt="NeoShell" />
 
-# WinSSH Pro
+# NeoShell
 
 跨平台桌面 SSH 客户端，Rust + GPUI 原生渲染，渲染目标 120fps。
 
-[![Version](https://img.shields.io/badge/version-0.0.5-0078D4)](https://github.com/lantongxue/winssh-pro/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](https://github.com/lantongxue/winssh-pro)
+[![Version](https://img.shields.io/badge/version-0.0.5-0078D4)](https://github.com/qinzhuguang/neoshell/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](https://github.com/qinzhuguang/neoshell)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[winssh.net](https://winssh.net) · [Releases](https://github.com/lantongxue/winssh-pro/releases) · [Issues](https://github.com/lantongxue/winssh-pro/issues)
+[neoshell.net](https://neoshell.net) · [Releases](https://github.com/qinzhuguang/neoshell/releases) · [Issues](https://github.com/qinzhuguang/neoshell/issues)
 
-<img src="docs/screenshot-workspace.png" width="900" alt="WinSSH Pro 主工作区：终端、资源监控与 SFTP" />
+<img src="docs/screenshot-workspace.png" width="900" alt="NeoShell 主工作区：终端、资源监控与 SFTP" />
 
 </div>
 
@@ -45,11 +45,11 @@
 
 | 平台 | 安装包 |
 | --- | --- |
-| Windows | `winssh-pro-<version>-setup.exe` |
-| macOS | `winssh-pro-<version>.dmg`（Apple Silicon / Intel） |
+| Windows | `neoshell-<version>-setup.exe` |
+| macOS | `neoshell-<version>.dmg`（Apple Silicon / Intel） |
 | Linux | `.deb` / `.rpm` |
 
-在 [Releases](https://github.com/lantongxue/winssh-pro/releases) 下载对应平台的最新版本。
+在 [Releases](https://github.com/qinzhuguang/neoshell/releases) 下载对应平台的最新版本。
 
 ## 从源码构建
 
@@ -70,12 +70,67 @@ sudo apt install protobuf-compiler
 拉取代码并编译：
 
 ```sh
-git clone https://github.com/lantongxue/winssh-pro.git
-cd winssh-pro
+git clone https://github.com/qinzhuguang/neoshell.git
+cd neoshell
 git submodule update --init --recursive
 cargo run --release
-ISCC /DAppVersion=0.1.3 scripts\win-installer.iss
+ISCC /DAppVersion=0.1.4 scripts\win-installer.iss
 ```
+
+# 在 WSL Ubuntu 26 里打 Linux 包，分两步：先编 release 二进制，再用 `cargo-deb` / `cargo-generate-rpm` 打 `.deb` 和 `.rpm`。
+
+## 1. 安装系统构建依赖
+
+```bash
+sudo apt-get update
+sudo apt-get install --no-install-recommends -y \
+  libasound2-dev \
+  libfontconfig1-dev \
+  libwayland-dev \
+  libx11-xcb-dev \
+  libxkbcommon-dev \
+  libxkbcommon-x11-dev \
+  pkg-config \
+  protobuf-compiler \
+  libprotobuf-dev
+```
+
+`protobuf-compiler` 是必须的，因为 `neoshell-easytier` 的 protobuf 在构建时现编。
+
+## 2. 安装打包工具
+
+```bash
+cargo install --locked cargo-deb cargo-generate-rpm
+```
+
+## 3. 编 release 二进制
+
+WSL 默认是 x86_64（ARM64 机器把 `x86_64-unknown-linux-gnu` 换成 `aarch64-unknown-linux-gnu`）：
+
+```bash
+cargo build --locked --release --target x86_64-unknown-linux-gnu
+```
+
+## 4. 打包
+
+```bash
+# .deb
+cargo deb --no-build --target x86_64-unknown-linux-gnu \
+  --output dist/neoshell-linux-x64.deb
+
+# .rpm
+cargo generate-rpm --target-dir target/x86_64-unknown-linux-gnu \
+  --output dist/neoshell-linux-x64.rpm
+```
+
+产物会在 `dist/` 目录下。
+
+### 补充说明
+- `cargo deb --no-build` 不重新编译，所以必须先跑 `cargo build --release`。
+- Cargo.toml 里的 `[package.metadata.deb]` 已经声明了依赖（`libfontconfig1`、`libwayland-client0` 等）和资源安装路径（`/usr/bin/neoshell`、图标、`.desktop` 等），打包时会自动带上。
+- Linux 不需要 `wintun.dll` 和 `neoshell-broker.exe`，那些只是 Windows 上 TUN 虚拟网卡提权用的。
+- 如果只想要一个可直接运行的二进制而不想打 deb/rpm，`target/x86_64-unknown-linux-gnu/release/neoshell` 就是最终可执行文件，直接拷贝即可
+- 直接拷贝二进制时，系统要有中文字体（如 `sudo apt install fonts-noto-cjk`），否则中文界面会显示成方框；`.deb` 已把中文字体列为运行依赖，装包不用管这条
 
 `refs/` 下的 gpui-kit 和 alacritty 是 path 依赖，来自 git 子模块。子模块没拉下来无法编译。
 
@@ -84,7 +139,7 @@ ISCC /DAppVersion=0.1.3 scripts\win-installer.iss
 | 层 | 选用 |
 | --- | --- |
 | UI 框架 | [GPUI](https://github.com/zed-industries/zed)，zed 的原生渲染引擎 |
-| 组件库 | [gpui-kit](https://github.com/lantongxue/winssh-pro/tree/main/refs/gpui-kit)，shadcn 风格的 GPUI 组件框架 |
+| 组件库 | [gpui-kit](https://github.com/qinzhuguang/neoshell/tree/main/refs/gpui-kit)，shadcn 风格的 GPUI 组件框架 |
 | 终端内核 | [alacritty_terminal](https://github.com/alacritty/alacritty)，zed 钉版的 fork |
 | SSH / SFTP | [russh](https://github.com/warp-tech/russh) |
 | 组网 | [EasyTier](https://github.com/EasyTier/EasyTier) |
@@ -98,4 +153,4 @@ ISCC /DAppVersion=0.1.3 scripts\win-installer.iss
 
 ## 开源协议
 
-[Apache License 2.0](LICENSE) © 2026 WinSSH Pro contributors
+[Apache License 2.0](LICENSE) © 2026 NeoShell contributors

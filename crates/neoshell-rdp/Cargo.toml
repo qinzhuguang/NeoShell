@@ -1,0 +1,60 @@
+[package]
+name = "neoshell-rdp"
+version = "0.1.0"
+edition = "2024"
+description = "NeoShell 的 RDP 后端：IronRDP 会话状态机、位图/指针、键盘、剪贴板与文件复制通道"
+license = "Apache-2.0"
+
+[dependencies]
+# 领域数据（`Host`）、代理路由、共享桌面底座与流量计数；落盘借本地文件工具。
+neoshell-domain = { workspace = true }
+neoshell-proxy = { workspace = true }
+neoshell-desktop = { workspace = true }
+neoshell-netstats = { workspace = true }
+neoshell-localfs = { workspace = true }
+# RDP 协议栈（同一批子 crate，对齐基准见根 Cargo.toml）+ tokio Framed + TLS 升级。
+ironrdp-core = { workspace = true }
+ironrdp-pdu = { workspace = true }
+ironrdp-connector = { workspace = true }
+ironrdp-session = { workspace = true }
+ironrdp-input = { workspace = true }
+ironrdp-cliprdr = { workspace = true }
+ironrdp-graphics = { workspace = true }
+ironrdp-dvc = { workspace = true }
+ironrdp-svc = { workspace = true }
+ironrdp-displaycontrol = { workspace = true }
+ironrdp-egfx = { workspace = true }
+# 声音输出（MS-RDPEA）：协议状态机 + cpal 本地播放后端（见根 Cargo.toml 的注）。
+ironrdp-rdpsnd = { workspace = true }
+ironrdp-rdpsnd-native = { workspace = true }
+# 空的设备重定向通道：声音要它陪挂才出得来（见 session.rs 的 `attach_audio`）。
+ironrdp-rdpdr = { workspace = true }
+# 只为把 sspi 钉在 0.23.0（picky 版本对齐，见根 Cargo.toml）；CredSSP 实际由 connector 驱动。
+sspi = { workspace = true }
+ironrdp-tokio = { workspace = true }
+ironrdp-tls = { workspace = true }
+ironrdp-bulk = { workspace = true }
+futures = { workspace = true }
+tokio = { workspace = true }
+# 位图/指针像素容器与 SharedString；tile 打包也用它装像素。
+gpui-kit = { workspace = true }
+image = { workspace = true }
+anyhow = { workspace = true }
+rust-i18n = { workspace = true }
+log = { workspace = true }
+
+# Windows 的 H.264 硬解（Media Foundation）由上游 native crate 提供；
+# 其余平台它是空 crate，macOS 用自研 VideoToolbox 解码器。
+[target.'cfg(windows)'.dependencies]
+ironrdp-egfx-native = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { workspace = true }
+objc2-core-video = { workspace = true }
+objc2-core-media = { workspace = true }
+objc2-video-toolbox = { workspace = true }
+
+[dev-dependencies]
+# 实机量尺（tests/session/live.rs）要真连服务器：rustls 进程级加密后端
+# 由应用启动时装（main.rs），测试里用同一入口补上。
+neoshell-tls = { workspace = true }

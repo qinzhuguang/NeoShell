@@ -79,8 +79,8 @@ impl Render for WelcomePanel {
                 v_flex()
                     .items_center()
                     .gap_3()
-                    .child(img("app-icon.png").size(px(144.)))
-                    .child(div().text_2xl().font_bold().child("WinSSH Pro"))
+                    .child(img("app-icon.svg").size(px(144.)))
+                    .child(div().text_2xl().font_bold().child("NeoShell"))
                     .child(
                         div()
                             .text_sm()

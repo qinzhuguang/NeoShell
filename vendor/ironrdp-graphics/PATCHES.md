@@ -23,7 +23,7 @@ i64 也只是为了躲溢出，换个拆法 i32 就够。仍然成立的只有 R
 符号从哪一位开始取决于上一个符号解出了什么，这才是真的串行。
 
 **实测纠正一个想当然**：曾以为"同一 tile 一帧里被多个 pass 反复重建，延迟到帧末只重建
-一次能省九成"。实机量（`WINSSH_RDP_PROF=1`，见下）得 **recon/tile ≈ 1.00**——每个 tile
+一次能省九成"。实机量（`NEOSHELL_RDP_PROF=1`，见下）得 **recon/tile ≈ 1.00**——每个 tile
 每帧**已经只重建一次**（升级 pass  refine 的是上一帧的 tile，裁剪循环也不重复重建已解
 tile）。所以"延迟到帧末"收益为零。真正可能有收益的是**跨帧合并**：会话线程把每一帧都
 解码（熵解码必须逐帧做，系数跨帧累积），但呈现层（`Presentation` 的 QUIET/MAX_BATCH +
@@ -95,10 +95,10 @@ FrameSender 单帧合并）会丢弃中间帧；只重建被呈现那帧的 tile
 | `src/progressive.rs` | `ProgressiveDecoder::references` 与 `decode_tile_block` 的参数从 `BTreeMap<_, DecDwtQ>` 改为 `BTreeMap<_, Box<DecDwtQ>>`：节点只存 8 字节指针，插入/红黑树调整不再 memmove 24KB。新增 `store_reference`：已知 tile 原地覆写（复用堆分配），仅首见 tile 分配，稳态滚动不产生 24KB alloc/free 抖动。三处 `references.insert(...)` 改走它；两处 `.get(...)` 读参考补 `.as_ref()`。跟随的测试解引用改 `**` / `.map(\|b\| **b)`。语义不变，61 项 progressive 测试全过。 |
 | `src/dwt_extrapolate.rs` | 解码路径换成按提升步骤拆开的实现：新增 `half_sum`（i16 内的向零取整半和）、`lift_even` / `lift_odd`（两步提升各一个逐元素映射）、`idwt_row_lifted`（行：两次映射 + 交织）、`idwt_columns_lifted`（列：整行为单位做同样两步）；`decode_block` 改调它们。上游的 `decode_block` 原样改名 `decode_block_scalar`，连同 `idwt_row` / `idwt_col` 一起降为 `#[cfg(test)]` 的对照实现（`#[inline]` 留着：它们不在解码路径上了，但量尺拿它们当"改之前"，得和当初发出去的那版一样快才公平）。另加 `#[cfg(test)] pub(crate) fn decode_scalar`：把三级标量逆 DWT 按 `decode` 的顺序串起来，给整 tile 对照测试和 progressive 的量尺用。编码侧（`encode_block` 等）未动。新增 4 项测试：`half_sum_matches_the_widened_division`、`idwt_row_lifted_matches_the_scalar_lifter`、`decode_block_matches_the_scalar_lifter`、`decode_matches_the_scalar_lifter_on_whole_tiles`，系数幅度从贴近真实（`>> 6`）到满幅回绕（`>> 0`）。 |
 | `src/progressive.rs`（色彩转换） | `ycbcr_to_rgb` 从 i64 改为系数拆分后的 i32，`clamp_u8` 随之收 `i32`；`reconstruct_to_rgba` 末尾的像素循环从按下标取三个平面改为 `as_chunks_mut::<4>` 与三个平面 zip（无下标运算、无边界检查）。新增测试 `ycbcr_to_rgb_matches_the_widened_formula`：红、蓝两路各对色度穷举 65536 个值，绿路在互质步长的网格上遍历，亮度特意取能抵消色度项的值——让通道落在 0..255 中间，否则低位算错会被饱和钳位盖住。另加测试辅助 `reconstruct_upstream`（上游三步原样拼回）与量尺 `reconstruct_cost_against_the_upstream_scalar_path`（`#[ignore]`，数见上）。 |
-| `src/progressive.rs`（profiling） | 新增私有 `mod prof`：两个累计原子计数（`reconstruct_to_rgba` 次数、`end_frame` 帧数），仅 `WINSSH_RDP_PROF=1` 时累加，否则零开销（`OnceLock<bool>` 门）。导出 `progressive_recon_count()` / `progressive_frame_count()` 供上层 `winssh-rdp` 的 `Prof` 读取，换算解码帧率/重建率，与呈现帧率对比量跨帧合并收益。不改解码语义。 |
+| `src/progressive.rs`（profiling） | 新增私有 `mod prof`：两个累计原子计数（`reconstruct_to_rgba` 次数、`end_frame` 帧数），仅 `NEOSHELL_RDP_PROF=1` 时累加，否则零开销（`OnceLock<bool>` 门）。导出 `progressive_recon_count()` / `progressive_frame_count()` 供上层 `neoshell-rdp` 的 `Prof` 读取，换算解码帧率/重建率，与呈现帧率对比量跨帧合并收益。不改解码语义。 |
 ## 解码帧率 / 重建率量具
 
-`winssh-rdp` 的 `Prof`（`WINSSH_RDP_PROF=1`）每秒一行里有三个字段（诊断用）：
+`neoshell-rdp` 的 `Prof`（`NEOSHELL_RDP_PROF=1`）每秒一行里有三个字段（诊断用）：
 
 - `decode_fps`：本秒解码的 GFX 帧数（`end_frame` 计数增量）。
 - `recon/s`：本秒 progressive 重建次数（`reconstruct_to_rgba` 计数增量）。
@@ -112,7 +112,7 @@ FrameSender 单帧合并）会丢弃中间帧；只重建被呈现那帧的 tile
 
 ```sh
 cargo test --manifest-path vendor/ironrdp-graphics/Cargo.toml --release   # 257 项通过，1 项 ignored（量尺）
-cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1  # 87 + 11 全过
+cargo test --release -p neoshell-rdp -p neoshell-desktop -- --test-threads=1  # 87 + 11 全过
 
 # 重建量尺（新旧交替取中位数，机器吵的话多跑几遍看区间）
 cargo test --manifest-path vendor/ironrdp-graphics/Cargo.toml --release     reconstruct_cost -- --ignored --nocapture
@@ -123,6 +123,6 @@ cargo test --manifest-path vendor/ironrdp-graphics/Cargo.toml --release     reco
 但已入库的那批要另行 `git rm -r --cached` 才算清干净。想绕开就加
 `CARGO_TARGET_DIR=target/vendor-graphics`。
 
-实机量尺（不自动启动应用）：`crates/winssh-rdp/src/tests/session/live.rs`
-（`WINSSH_RDP_PROF=1 cargo test --release -p winssh-rdp live_scroll -- --ignored --nocapture`），
+实机量尺（不自动启动应用）：`crates/neoshell-rdp/src/tests/session/live.rs`
+（`NEOSHELL_RDP_PROF=1 cargo test --release -p neoshell-rdp live_scroll -- --ignored --nocapture`），
 分段耗时见会话线程每秒一行的 `RDP prof` 日志。

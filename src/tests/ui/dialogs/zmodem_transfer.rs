@@ -49,7 +49,7 @@
 
         // 接收形态：真的推一场会话到文件宣布那一刻，提议里带着名字与大小。
         let root =
-            std::env::temp_dir().join(format!("winssh-pro-zmodem-dialog-{}", std::process::id()));
+            std::env::temp_dir().join(format!("neoshell-zmodem-dialog-{}", std::process::id()));
         std::fs::remove_dir_all(&root).ok();
         std::fs::create_dir_all(&root).expect("建临时目录");
         let source = root.join("report.pdf");

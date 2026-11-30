@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=NeoShell
+Comment=Native High-Performance SSH Client
+GenericName=SSH Client
+Exec=neoshell %u
+Icon=neoshell
+Type=Application
+StartupNotify=true
+StartupWMClass=neoshell
+Categories=Network;SSH;Development;System;TerminalEmulator;
+Keywords=ssh;terminal;sftp;shell;remote;

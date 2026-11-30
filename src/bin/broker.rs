@@ -1,22 +1,22 @@
-//! winssh-broker：EasyTier 虚拟网卡的提权小助手。
+//! neoshell-broker：EasyTier 虚拟网卡的提权小助手。
 //!
 //! 三条平台是**同一模型**：装进系统服务管理器常驻，GUI 与它之间一根
 //! 进程间管道：
 //!
 //! | 平台 | 装/提权机制 | 服务管理 | 说起来的那条管道 |
 //! | --- | --- | --- | --- |
-//! | Windows | 一次性 UAC 弹窗装 SCM 服务（`--install-service`，LocalSystem） | SCM 看着（失败自动重启） | 固定命名管道（`\\.\pipe\winssh-broker`） |
-//! | macOS | `osascript` 一锤子买卖装 launchd 守护（`net.winssh.pro.helper`） | launchd 拉起、`RunAtLoad` + `KeepAlive` | 固定路径 Unix socket（`/var/run/net.winssh.pro.helper.sock`） |
+//! | Windows | 一次性 UAC 弹窗装 SCM 服务（`--install-service`，LocalSystem） | SCM 看着（失败自动重启） | 固定命名管道（`\\.\pipe\neoshell-broker`） |
+//! | macOS | `osascript` 一锤子买卖装 launchd 守护（`net.neoshell.pro.helper`） | launchd 拉起、`RunAtLoad` + `KeepAlive` | 固定路径 Unix socket（`/var/run/net.neoshell.pro.helper.sock`） |
 //! | Linux | （计划）`pkexec` 装 systemd 单元 | systemd | （计划）固定路径 Unix socket |
 //!
-//! GUI 侧客户端在 `crates/winssh-broker-client`：第一次拨 EasyTier TUN 时安装，
+//! GUI 侧客户端在 `crates/neoshell-broker-client`：第一次拨 EasyTier TUN 时安装，
 //! 之后直连。Windows 卸载时由安装器发送 `--uninstall-service`。
 //!
 //! ## 客户端正身（Windows）
 //!
 //! 服务端每收一条新连接根本不看名字（管道对客户端是公共的），它拿
 //! `GetNamedPipeClientProcessId` 的 pid 去 `QueryFullProcessImageNameW`
-//! 要求正身必须是 `winssh-pro.exe`（或"`winssh-pro (<n>).exe`"，多份
+//! 要求正身必须是 `neoshell.exe`（或"`neoshell (<n>).exe`"，多份
 //! 应用各开各的实例）。**只有这一道**：管道 SD 是我们显式摆宽到 Everyone
 //! 可读写的（服务是 LocalSystem，系统给的那份默认 SD 只放**读**，普通用户
 //! 的 GUI 连都连不上）——摆宽是有意的，权限那一档挡不住恶意本地用户，
@@ -73,7 +73,7 @@
 //! 每根连接各自持有它拉起的那个内核，连接断了（EOF / broker 被叫停）就由
 //! 这根连接的收尾路径把内核 reap 掉。连接之间互不干扰：
 //!
-//! * 每个 EasyTier TUN 会话拉起各自的 `winssh-easytier-host`，可以同时运行；
+//! * 每个 EasyTier TUN 会话拉起各自的 `neoshell-easytier-host`，可以同时运行；
 //! * 同一个 GUI 进程里开多条连接，谁也顶不掉谁 —— 早先「新
 //!   连接把旧连接顶掉」的 fencing 是为一次性 UAC broker 设计的，服务常驻
 //!   之后它只会误伤第二颗内核；
@@ -95,13 +95,13 @@
 
 #![windows_subsystem = "windows"]
 
-// 与 GUI 侧（`winssh-broker-client`）共用同一份管道消息协议，它已抽成独立的轻 crate
+// 与 GUI 侧（`neoshell-broker-client`）共用同一份管道消息协议，它已抽成独立的轻 crate
 // （只依 serde），不必再把主包的源文件 `#[path]` 引进来。
-use winssh_broker_protocol as broker_protocol;
+use neoshell_broker_protocol as broker_protocol;
 
 #[cfg(windows)]
 mod imp {
-    //! Windows 半边：broker 作为 SCM 系统服务（`WinSSHProBroker`，LocalSystem）。
+    //! Windows 半边：broker 作为 SCM 系统服务（`NeoShellBroker`，LocalSystem）。
     //!
     //! 两种命令行入口：
     //! - **空**：SCM 调的，走 `StartServiceCtrlDispatcherW` → `service_main`。
@@ -113,7 +113,7 @@ mod imp {
     //! - 管道对客户端是公共的（我们显式摆的 SD，见 `PipeSecurity`），第一道是
     //!   **正身核对**：
     //!   `GetNamedPipeClientProcessId` 拿对端 pid，镜像文件名必须是
-    //!   `winssh-pro.exe`（或带" (n)"版本后缀的它），不是立刻断开。
+    //!   `neoshell.exe`（或带" (n)"版本后缀的它），不是立刻断开。
     //! - 指令这层永远过 `validate_start`，只有 EasyTier host 能被拉起。
     //! - 每根连接各自持有一个 host：连接进来不顶掉别人，连接断了它自己的
     //!   host 随之被 reap。多个 EasyTier 网络可因此同时运行。
@@ -121,7 +121,7 @@ mod imp {
     //!   把 PID 塞进 job（KILL_ON_JOB_CLOSE）再 resume —— job 始终兜得住。
     //!
     //! SCM 启动的服务没有控制台，诊断只剩一条线：写一条 OTA 追加日志到
-    //! `C:\ProgramData\winssh-pro\broker.log`（截到最近 4 行），装/连失败
+    //! `C:\ProgramData\neoshell\broker.log`（截到最近 4 行），装/连失败
     //! 时 GUI 把这段尾巴带出来给用户看。
 
     use std::ffi::{OsStr, OsString, c_void};
@@ -173,14 +173,14 @@ mod imp {
         ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOW, TerminateProcess, WaitForSingleObject,
     };
 
-    /// 与 GUI 侧 `winssh-broker-client` 里的常量硬同步。整个 crate 只那一份。
-    const PIPE_PATH: &str = r"\\.\pipe\winssh-broker";
-    const SERVICE_NAME: &str = "WinSSHProBroker";
-    const SERVICE_DISPLAY_NAME: &str = "WinSSH Pro Broker";
-    const GUI_PROCESS_IMAGE_STEM: &str = "winssh-pro";
+    /// 与 GUI 侧 `neoshell-broker-client` 里的常量硬同步。整个 crate 只那一份。
+    const PIPE_PATH: &str = r"\\.\pipe\neoshell-broker";
+    const SERVICE_NAME: &str = "NeoShellBroker";
+    const SERVICE_DISPLAY_NAME: &str = "NeoShell Broker";
+    const GUI_PROCESS_IMAGE_STEM: &str = "neoshell";
 
     /// 服务自己出的错落这里。与 GUI 侧 `broker_log_path()` 算出来的是同一个。
-    const LOG_PATH: &str = r"C:\ProgramData\winssh-pro\broker.log";
+    const LOG_PATH: &str = r"C:\ProgramData\neoshell\broker.log";
 
     /// 内核日志通道容量（满了丢新行，不许反压到内核）。
     const LOG_QUEUE: usize = 512;
@@ -214,7 +214,7 @@ mod imp {
                 if ok == 0 {
                     let code = unsafe { GetLastError() };
                     if code == ERROR_FAILED_SERVICE_CONTROLLER_CONNECT {
-                        append_broker_log("winssh-broker 是 SCM 服务；直接命令行跑是无效的");
+                        append_broker_log("neoshell-broker 是 SCM 服务；直接命令行跑是无效的");
                     }
                     std::process::exit(2);
                 }
@@ -254,8 +254,8 @@ mod imp {
     fn install_service() -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| format!("拿不到自己的 exe 路径：{e}"))?;
         // binPath **必须带引号**：lpBinaryPathName 是一整条命令行，SCM 会按空格
-        // 切。安装包把我们放在 `C:\Program Files\WinSSH Pro\` 下，不带引号的话
-        // SCM 先去试 `C:\Program.exe`、再试 `C:\Program Files\WinSSH.exe` ——
+        // 切。安装包把我们放在 `C:\Program Files\NeoShell\` 下，不带引号的话
+        // SCM 先去试 `C:\Program.exe`、再试 `C:\Program Files\NeoShell.exe` ——
         // 这就是 Windows 上经典的 unquoted service path：谁能在那两处放一个 exe，
         // 谁就能借这个 LocalSystem 服务提权，安全扫描器也会把它标红。
         let bin_path = format!("\"{}\"", exe.to_string_lossy());
@@ -576,7 +576,7 @@ mod imp {
     /// 撞不上这条，因为那时候 creator owner 就是用户自己。
     ///
     /// 摆宽是有意的：本地权限那一档本来就挡不住恶意用户（把自己命名成
-    /// `winssh-pro.exe` 就过了正身核对），真正的闸在指令层 ——
+    /// `neoshell.exe` 就过了正身核对），真正的闸在指令层 ——
     /// `validate_start` 只放白名单里的内核。
     struct PipeSecurity {
         attributes: SECURITY_ATTRIBUTES,
@@ -739,8 +739,8 @@ mod imp {
         }));
     }
 
-    /// 管道对面那个进程的镜像文件名是不是 GUI（`winssh-pro.exe` 或
-    /// `winssh-pro (<n>).exe`）。是就回 pid，不是就回 `None` —— 只信查
+    /// 管道对面那个进程的镜像文件名是不是 GUI（`neoshell.exe` 或
+    /// `neoshell (<n>).exe`）。是就回 pid，不是就回 `None` —— 只信查
     /// 得到的，连镜像路径都拿不到的按不是处理。
     fn client_pid_if_gui(stream: &NamedPipeServer) -> Option<u32> {
         use std::os::windows::io::AsRawHandle as _;
@@ -763,14 +763,14 @@ mod imp {
         }
     }
 
-    /// 镜像文件名对不对。主进程是 `winssh-pro.exe`；同一份应用跑多个实例时
-    /// Windows 会把它改成 `winssh-pro (1).exe` 那种。两边都是我们的。
+    /// 镜像文件名对不对。主进程是 `neoshell.exe`；同一份应用跑多个实例时
+    /// Windows 会把它改成 `neoshell (1).exe` 那种。两边都是我们的。
     fn image_name_is_gui(name: &str) -> bool {
         let base = name.strip_suffix(".exe").unwrap_or(name);
         if base == GUI_PROCESS_IMAGE_STEM {
             return true;
         }
-        if let Some(rest) = base.strip_prefix("winssh-pro (") {
+        if let Some(rest) = base.strip_prefix("neoshell (") {
             return rest.ends_with(')')
                 && rest[..rest.len() - 1].chars().all(|c| c.is_ascii_digit());
         }
@@ -1229,7 +1229,7 @@ mod imp {
 
 #[cfg(target_os = "macos")]
 mod imp {
-    //! macOS 半边：以 launchd 守护（`net.winssh.pro.helper`）的形式活着。
+    //! macOS 半边：以 launchd 守护（`net.neoshell.pro.helper`）的形式活着。
     //!
     //! 不需要 `--parent-pid` 那类参数 —— 它由 launchd 拉起，命令行就是
     //! launchd plist 里写死的那一份（`Program`）。与 GUI 之间靠固定路径
@@ -1246,7 +1246,7 @@ mod imp {
     use tokio::sync::{Notify, mpsc};
 
     /// 与 GUI 侧 `broker-client` 的 socket 路径保持一致。
-    const SOCKET_PATH: &str = "/var/run/net.winssh.pro.helper.sock";
+    const SOCKET_PATH: &str = "/var/run/net.neoshell.pro.helper.sock";
 
     /// 日志通道的容量。
     const LOG_QUEUE: usize = 512;
@@ -1270,7 +1270,7 @@ mod imp {
         // 没人需要它 CLI）。
         let args: Vec<String> = std::env::args().skip(1).collect();
         if !args.is_empty() {
-            eprintln!("winssh-broker is launched by launchd; no CLI flags are accepted");
+            eprintln!("neoshell-broker is launched by launchd; no CLI flags are accepted");
             std::process::exit(2);
         }
 
@@ -1512,7 +1512,7 @@ mod imp {
 #[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     pub fn main() {
-        eprintln!("winssh-broker is Windows / macOS only");
+        eprintln!("neoshell-broker is Windows / macOS only");
         std::process::exit(1);
     }
 }

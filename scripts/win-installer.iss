@@ -1,8 +1,8 @@
-; WinSSH Pro 的 Windows 安装包脚本（Inno Setup）。
+; NeoShell 的 Windows 安装包脚本（Inno Setup）。
 ;
 ; 由 `.github/workflows/release.yml` 在打完 release 二进制之后调起：
 ;   ISCC.exe /DAppVersion=<tag 去掉 v> /DArch=<Inno 的架构标识> /DArchLabel=<文件名里那段> /DSourceDir=<包目录> scripts\win-installer.iss
-; 包目录里是 `winssh-pro.exe`、`winssh-broker.exe`、`winssh-easytier-host.exe`、
+; 包目录里是 `neoshell.exe`、`neoshell-broker.exe`、`neoshell-easytier-host.exe`、
 ; `wintun.dll` 四个文件，与便携发布归档中的内容逐字节相同 ——
 ; 这里只负责摆位置、建快捷方式。
 ;
@@ -31,20 +31,23 @@
 #endif
 
 ; broker 在 SCM 里登记的服务名，与 src/bin/broker.rs 的 `SERVICE_NAME` 一致。
-#define BrokerService "WinSSHProBroker"
+#define BrokerService "NeoShellBroker"
 
 [Setup]
 ; 升级识别靠这个 AppId，装过一次之后**永远不许改** —— 改了会被当成另一个
 ; 程序，新版本装成并存的两份、卸载各卸各的。
 AppId={{7C4A1B2E-8F3D-4E6A-9B52-3D0E5C7A1F84}
-AppName=WinSSH Pro
+AppName=NeoShell
 AppVersion={#AppVersion}
-AppVerName=WinSSH Pro {#AppVersion}
-AppPublisher=WinSSH Pro Contributors
-AppPublisherURL=https://github.com/lantongxue/winssh-pro
-AppSupportURL=https://github.com/lantongxue/winssh-pro/issues
-DefaultDirName={autopf}\WinSSH Pro
-DefaultGroupName=WinSSH Pro
+AppVerName=NeoShell {#AppVersion}
+; 安装程序自己那份 exe 的文件/产品版本。不写的话默认 0.0.0.0（AppVersion 只管
+; 显示名，不进版本资源）；3 段版本号 Inno 自动补 0 成 4 段。
+VersionInfoVersion={#AppVersion}
+AppPublisher=NeoShell Contributors
+AppPublisherURL=https://github.com/qinzhuguang/neoshell
+AppSupportURL=https://github.com/qinzhuguang/neoshell/issues
+DefaultDirName={autopf}\NeoShell
+DefaultGroupName=NeoShell
 DisableProgramGroupPage=yes
 ; 架构标识由 CI 按目标传进来（见文件头）。**别写成 `x64`** —— Inno 6.3 起
 ; 那个写法是废弃的 `x64strict`：在 ARM64 Windows 上（能跑 x64 仿真）会被
@@ -52,7 +55,7 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed={#Arch}
 ArchitecturesInstallIn64BitMode={#Arch}
 OutputDir={#OutputDir}
-OutputBaseFilename=winssh-pro-{#ArchLabel}-{#AppVersion}-setup
+OutputBaseFilename=neoshell-{#ArchLabel}-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -60,8 +63,12 @@ WizardStyle=modern
 ; 进程，列给用户、征得同意后替他关掉（关窗缩托盘之后用户很容易忘了它还在
 ; 后台）。broker 服务不靠这一条，[Code] 里单独停。
 CloseApplications=yes
-; 主 exe 里已经用 winres 嵌了 assets/app-icon.ico（见 build.rs），
-; 安装包和"应用和功能"里跟着走，不用在这里再指一遍。
+SetupIconFile=..\assets\app-icon.ico
+; 安装程序文件本身的图标（资源管理器里看 setup.exe，以及 UAC 提示框里的图标）。
+; 主 exe 里已用 winres 嵌 assets/app-icon.ico（见 build.rs），只影响已安装的
+; neoshell.exe 与开始菜单快捷方式；不影响安装包文件图标，必须在这里指。
+UninstallDisplayIcon=..\assets\app-icon.ico
+; "应用和功能"里卸载项的图标，同上。
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -74,8 +81,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "inno-languages\ChineseSimplified.isl"
 
 [CustomMessages]
-english.BrokerServiceTask=Install the WinSSH Pro broker service (needed by the EasyTier virtual NIC; avoids a UAC prompt on first use)
-chinesesimplified.BrokerServiceTask=安装 WinSSH Pro 提权服务（EasyTier 虚拟网卡要用；装上之后首次开启不再弹 UAC）
+english.BrokerServiceTask=Install the NeoShell broker service (needed by the EasyTier virtual NIC; avoids a UAC prompt on first use)
+chinesesimplified.BrokerServiceTask=安装 NeoShell 提权服务（EasyTier 虚拟网卡要用；装上之后首次开启不再弹 UAC）
 english.BrokerServiceGroup=System service:
 chinesesimplified.BrokerServiceGroup=系统服务：
 
@@ -88,26 +95,26 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "brokerservice"; Description: "{cm:BrokerServiceTask}"; GroupDescription: "{cm:BrokerServiceGroup}"
 
 [Files]
-Source: "{#SourceDir}\winssh-pro.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\neoshell.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; broker 是拨 TUN 时经 UAC 拉起的提权服务（src/bin/broker.rs），必须与主 exe
-; 同目录 —— winssh-broker-client 的 broker_binary_path 找的就是那儿。
-Source: "{#SourceDir}\winssh-broker.exe"; DestDir: "{app}"; Flags: ignoreversion
+; 同目录 —— neoshell-broker-client 的 broker_binary_path 找的就是那儿。
+Source: "{#SourceDir}\neoshell-broker.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; EasyTier 虚拟网卡那一档的提权 host（src/bin/easytier_host.rs）：GUI 没提权
 ; 时 broker 把整张网拉进这个进程，它也要与主 exe、wintun.dll 同目录。
-Source: "{#SourceDir}\winssh-easytier-host.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\neoshell-easytier-host.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; wintun.dll 由 EasyTier 的虚拟网卡那一档按名字加载，第一站就是 exe 所在目录，
 ; 少一份那档就报 "The file is not signed."（详见 build.rs 的 copy_wintun）。
 Source: "{#SourceDir}\wintun.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\WinSSH Pro"; Filename: "{app}\winssh-pro.exe"
-Name: "{group}\{cm:UninstallProgram,WinSSH Pro}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\WinSSH Pro"; Filename: "{app}\winssh-pro.exe"; Tasks: desktopicon
+Name: "{group}\NeoShell"; Filename: "{app}\neoshell.exe"
+Name: "{group}\{cm:UninstallProgram,NeoShell}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\NeoShell"; Filename: "{app}\neoshell.exe"; Tasks: desktopicon
 
 [Run]
 ; 勾了那一项：让 broker 自己注册服务。`--install-service` 已有同名服务时先停、
 ; 先删再重建并立刻启动，所以升级时也走这条，binPath 跟着刷成这次的安装目录。
-Filename: "{app}\winssh-broker.exe"; Parameters: "--install-service"; StatusMsg: "{cm:BrokerServiceTask}"; Flags: runhidden waituntilterminated; Tasks: brokerservice
+Filename: "{app}\neoshell-broker.exe"; Parameters: "--install-service"; StatusMsg: "{cm:BrokerServiceTask}"; Flags: runhidden waituntilterminated; Tasks: brokerservice
 ; 没勾、但升级前服务在跑（以前经 UAC 装过的）：把 PrepareToInstall 停掉的那份
 ; 照原样拉起来，不替用户把它卸了。升级默认沿用上次的安装目录（UsePreviousAppDir），
 ; 新 exe 落在同一个路径，服务登记的 binPath 仍然有效。
@@ -115,7 +122,7 @@ Filename: "{sys}\net.exe"; Parameters: "start {#BrokerService}"; Flags: runhidde
 ; 安装包退出后启动应用，并由 `runasoriginaluser` 保证新进程以当前登录用户
 ; 身份起 —— 安装包自己在提权，不加这个的话新应用会以管理员身份跑起来，
 ; 配置目录也跟着变了。
-Filename: "{app}\winssh-pro.exe"; Description: "{cm:LaunchProgram,WinSSH Pro}"; Flags: nowait postinstall runasoriginaluser
+Filename: "{app}\neoshell.exe"; Description: "{cm:LaunchProgram,NeoShell}"; Flags: nowait postinstall runasoriginaluser
 
 ; 不写 [UninstallRun]：卸载前那几步（结束程序、卸 broker 服务）
 ; 有严格的先后，统一放在 [Code] 的 CurUninstallStepChanged 里按顺序跑。
@@ -123,7 +130,7 @@ Filename: "{app}\winssh-pro.exe"; Description: "{cm:LaunchProgram,WinSSH Pro}"; 
 ; 不写 [UninstallDelete]：卸载只删我们装进去的那几个文件，空了的目录 Inno 自己收。
 ; 别图省事写 `filesandordirs {app}` —— 用户要是装进了 `D:\Tools` 这种本来就放着
 ; 别的东西的目录，那一条会把整个目录连带别人的文件一起删掉。
-; 用户数据（%APPDATA%\winssh-pro 下的配置与数据库）
+; 用户数据（%APPDATA%\neoshell 下的配置与数据库）
 ; 也一律不动：卸载不删库，重装回来主机和凭据都还在。
 
 [Code]
@@ -146,9 +153,9 @@ procedure PrepareUninstall;
 var
   ResultCode: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM winssh-pro.exe /T /F',
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM neoshell.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{app}\winssh-broker.exe'), '--uninstall-service',
+  Exec(ExpandConstant('{app}\neoshell-broker.exe'), '--uninstall-service',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
@@ -158,7 +165,7 @@ begin
     PrepareUninstall;
 end;
 
-// 升级时 broker 服务正跑着、持着安装目录里的 winssh-broker.exe，不停掉的话
+// 升级时 broker 服务正跑着、持着安装目录里的 neoshell-broker.exe，不停掉的话
 // 那个文件覆盖不了。`net stop` 是同步的（等到 STOPPED 才回），只有服务原本在跑、
 // 并且被它停下来时才返回 0 —— 正好拿来记"装完要不要重新拉起"。
 // 服务不存在（从没拨过 TUN，或者是全新安装）时它返回非零，什么也不发生。

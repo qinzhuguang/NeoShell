@@ -1,50 +1,52 @@
 [package]
-name = "winssh-pro"
+name = "neoshell"
 version = "0.0.5"
 edition = "2024"
 description = "A native cross-platform SSH client"
 license = "Apache-2.0"
 # 三个 bin（主程序 + broker + easytier-host）里 `cargo run` 默认跑主程序。
-default-run = "winssh-pro"
+default-run = "neoshell"
 
 # EasyTier 虚拟网卡要的提权小助手（见 `src/bin/broker.rs`）：GUI 留在用户态，
 # 拨 TUN 时经 UAC 把它拉起来，由它代为启动/看住组网 host。发版产物名用连字符
-# 与主程序对齐（`winssh-broker.exe`）。main.rs 那条不用显式声明 ——
-# autobins 照旧把它发现成 `winssh-pro`。
+# 与主程序对齐（`neoshell-broker.exe`）。main.rs 那条不用显式声明 ——
+# autobins 照旧把它发现成 `neoshell`。
 [[bin]]
-name = "winssh-broker"
+name = "neoshell-broker"
 path = "src/bin/broker.rs"
 
-# EasyTier 虚拟网卡那一档的提权 host（见 `crates/winssh-easytier/src/host.rs`）：
+# EasyTier 虚拟网卡那一档的提权 host（见 `crates/neoshell-easytier/src/host.rs`）：
 # GUI 自己没提权时，经 broker 把它拉起来，整张网跑在它里面（建 wintun 网卡、
 # 配地址、加路由都要管理员）。与主 exe、broker 同目录，broker 的
 # `validate_start` 按这个名字放行。
 [[bin]]
-name = "winssh-easytier-host"
+name = "neoshell-easytier-host"
 path = "src/bin/easytier_host.rs"
 
 [package.metadata.deb]
-maintainer = "WinSSH Pro contributors <noreply@github.com>"
-copyright = "2026 WinSSH Pro contributors"
-depends = "$auto, libfontconfig1, libwayland-client0, libx11-xcb1, libxkbcommon0, libxkbcommon-x11-0"
+maintainer = "NeoShell contributors <noreply@github.com>"
+copyright = "2026 NeoShell contributors"
+# 中文界面靠 fontconfig/cosmic-text 逐字回退找 CJK 字形；精简系统没装中文字体时
+# 整片中文会画成方框（英文正常）。兜底带一套中文字体，允许用常见替代包。
+depends = "$auto, libfontconfig1, libwayland-client0, libx11-xcb1, libxkbcommon0, libxkbcommon-x11-0, fonts-noto-cjk | fonts-wqy-zenhei | fonts-arphic-ukai"
 section = "net"
 priority = "optional"
 assets = [
-	["target/release/winssh-pro", "usr/bin/winssh-pro", "755"],
-	["assets/logo.svg", "usr/share/icons/hicolor/scalable/apps/winssh-pro.svg", "644"],
-	["assets/app-icon.png", "usr/share/pixmaps/winssh-pro.png", "644"],
-	["assets/winssh-pro.desktop", "usr/share/applications/winssh-pro.desktop", "644"],
+	["target/release/neoshell", "usr/bin/neoshell", "755"],
+	["assets/logo.svg", "usr/share/icons/hicolor/scalable/apps/neoshell.svg", "644"],
+	["assets/app-icon.png", "usr/share/pixmaps/neoshell.png", "644"],
+	["assets/neoshell.desktop", "usr/share/applications/neoshell.desktop", "644"],
 ]
 
 [package.metadata.generate-rpm]
 assets = [
-	{ source = "target/release/winssh-pro", dest = "/usr/bin/winssh-pro", mode = "755" },
-	{ source = "assets/logo.svg", dest = "/usr/share/icons/hicolor/scalable/apps/winssh-pro.svg", mode = "644" },
-	{ source = "assets/app-icon.png", dest = "/usr/share/pixmaps/winssh-pro.png", mode = "644" },
-	{ source = "assets/winssh-pro.desktop", dest = "/usr/share/applications/winssh-pro.desktop", mode = "644" },
+	{ source = "target/release/neoshell", dest = "/usr/bin/neoshell", mode = "755" },
+	{ source = "assets/logo.svg", dest = "/usr/share/icons/hicolor/scalable/apps/neoshell.svg", mode = "644" },
+	{ source = "assets/app-icon.png", dest = "/usr/share/pixmaps/neoshell.png", mode = "644" },
+	{ source = "assets/neoshell.desktop", dest = "/usr/share/applications/neoshell.desktop", mode = "644" },
 ]
 
-# 本工程是一个 Cargo workspace：根包 `winssh-pro` 保留应用外壳（main / ui /
+# 本工程是一个 Cargo workspace：根包 `neoshell` 保留应用外壳（main / ui /
 # build.rs / 两个 bin），领域与后端代码按分层拆进 `crates/*` 下的独立 lib crate
 # （见 AGENTS.md 的「crate 分层与依赖方向」）。依赖只能自上而下：
 # domain ← db ← repository ← 各后端 ← service ← 根包（ui）。
@@ -69,32 +71,32 @@ winres = "0.1"
 [workspace.dependencies]
 # 本工程自己的分层 crate（见 `crates/`）。依赖只能自上而下：
 # domain ← db ← repository ← 各后端 ← service ← 根包（ui）。
-winssh-domain = { path = "crates/winssh-domain" }
-winssh-tls = { path = "crates/winssh-tls" }
-winssh-db = { path = "crates/winssh-db" }
-winssh-repository = { path = "crates/winssh-repository" }
-winssh-easytier = { path = "crates/winssh-easytier" }
-winssh-proxy = { path = "crates/winssh-proxy" }
-winssh-ssh = { path = "crates/winssh-ssh" }
-winssh-sftp = { path = "crates/winssh-sftp" }
-winssh-localfs = { path = "crates/winssh-localfs" }
-winssh-wslfs = { path = "crates/winssh-wslfs" }
-winssh-s3 = { path = "crates/winssh-s3" }
-winssh-serial = { path = "crates/winssh-serial" }
-winssh-telnet = { path = "crates/winssh-telnet" }
-winssh-webdav = { path = "crates/winssh-webdav" }
-winssh-ftp = { path = "crates/winssh-ftp" }
-winssh-broker-protocol = { path = "crates/winssh-broker-protocol" }
-winssh-broker-client = { path = "crates/winssh-broker-client" }
-winssh-zmodem = { path = "crates/winssh-zmodem" }
-winssh-terminal = { path = "crates/winssh-terminal" }
-winssh-desktop = { path = "crates/winssh-desktop" }
-winssh-netstats = { path = "crates/winssh-netstats" }
-winssh-vnc = { path = "crates/winssh-vnc" }
-winssh-rdp = { path = "crates/winssh-rdp" }
-winssh-monitor = { path = "crates/winssh-monitor" }
-winssh-docker = { path = "crates/winssh-docker" }
-winssh-service = { path = "crates/winssh-service" }
+neoshell-domain = { path = "crates/neoshell-domain" }
+neoshell-tls = { path = "crates/neoshell-tls" }
+neoshell-db = { path = "crates/neoshell-db" }
+neoshell-repository = { path = "crates/neoshell-repository" }
+neoshell-easytier = { path = "crates/neoshell-easytier" }
+neoshell-proxy = { path = "crates/neoshell-proxy" }
+neoshell-ssh = { path = "crates/neoshell-ssh" }
+neoshell-sftp = { path = "crates/neoshell-sftp" }
+neoshell-localfs = { path = "crates/neoshell-localfs" }
+neoshell-wslfs = { path = "crates/neoshell-wslfs" }
+neoshell-s3 = { path = "crates/neoshell-s3" }
+neoshell-serial = { path = "crates/neoshell-serial" }
+neoshell-telnet = { path = "crates/neoshell-telnet" }
+neoshell-webdav = { path = "crates/neoshell-webdav" }
+neoshell-ftp = { path = "crates/neoshell-ftp" }
+neoshell-broker-protocol = { path = "crates/neoshell-broker-protocol" }
+neoshell-broker-client = { path = "crates/neoshell-broker-client" }
+neoshell-zmodem = { path = "crates/neoshell-zmodem" }
+neoshell-terminal = { path = "crates/neoshell-terminal" }
+neoshell-desktop = { path = "crates/neoshell-desktop" }
+neoshell-netstats = { path = "crates/neoshell-netstats" }
+neoshell-vnc = { path = "crates/neoshell-vnc" }
+neoshell-rdp = { path = "crates/neoshell-rdp" }
+neoshell-monitor = { path = "crates/neoshell-monitor" }
+neoshell-docker = { path = "crates/neoshell-docker" }
+neoshell-service = { path = "crates/neoshell-service" }
 anyhow = "1"
 # 保险箱落库加密。这一份本来就在 ssh-key 的图上，钉同一个版本避免两套 aead 类型。
 aes-gcm = "0.11"
@@ -220,7 +222,7 @@ chrono = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# 终端主题那份 alacritty TOML（crates/winssh-terminal/themes/）由该 crate 的
+# 终端主题那份 alacritty TOML（crates/neoshell-terminal/themes/）由该 crate 的
 # build.rs 在构建期转成静态色表，toml 只进 build-dependencies，不进正式构建。
 toml = "0.9"
 
@@ -335,7 +337,7 @@ encoding_rs = "0.8"
 #
 # `ironrdp-egfx` 是 MS-RDPEGFX 图形管线（H.264 AVC420/AVC444）；
 # `ironrdp-egfx-native` 提供 Windows Media Foundation 硬解（其余平台是空
-# crate）；macOS 用自研 VideoToolbox 解码器（见 winssh-rdp 的 videotoolbox）。
+# crate）；macOS 用自研 VideoToolbox 解码器（见 neoshell-rdp 的 videotoolbox）。
 #
 # TLS 后端选 rustls + aws-lc-rs：和 russh 的加密后端同一份 aws-lc-sys，
 # 不多编一套 C 库；`rustls` feature 是 `rustls-aws-lc-rs` 的简写。
@@ -345,11 +347,11 @@ encoding_rs = "0.8"
 #
 # 不用 ironrdp-client 那个自带事件循环的引擎：它的剪贴板在 Windows 上
 # 用 Win32 剪贴板、其余平台是 Stub，接不到 GPUI 的剪贴板。我们自己驱动
-# 状态机（见 `crates/winssh-rdp/src/session.rs` 的模块文档），剪贴板走
+# 状态机（见 `crates/neoshell-rdp/src/session.rs` 的模块文档），剪贴板走
 # `CliprdrBackend` 桥到 GPUI，和 VNC 那条路是一个形状。剪贴板里的文件复制
 # （`FileGroupDescriptorW` 文件流、锁与超时、路径消毒）用的是
 # `ironrdp-cliprdr` 0.9 自带的那套状态机 —— lamco-rdp 贡献给上游的实现；
-# 我们只接本地落盘与读文件，见 `crates/winssh-rdp/src/file_copy.rs`。
+# 我们只接本地落盘与读文件，见 `crates/neoshell-rdp/src/file_copy.rs`。
 ironrdp-core = "0.3"
 ironrdp-pdu = "0.11"
 ironrdp-connector = "0.12"
@@ -378,7 +380,7 @@ ironrdp-rdpsnd = "0.11"
 ironrdp-rdpsnd-native = { version = "0.8", default-features = false, features = ["aac"] }
 # RDPDR（设备重定向，MS-RDPEFS）。我们一样设备都不重定向，只挂它的空后端：
 # Windows 是经这条通道给会话建"远程音频"设备的，不报它就整场没有声音
-# （见 `crates/winssh-rdp/src/session.rs` 的 `attach_audio`）。同一批：
+# （见 `crates/neoshell-rdp/src/session.rs` 的 `attach_audio`）。同一批：
 # rdpdr 0.9 的依赖表是 core 0.3 / pdu 0.11 / svc 0.10。
 ironrdp-rdpdr = "0.9"
 # 精确钉 0.23.0：0.23.1 把 picky 锁在 =7.0.0-rc.27，而 connector 0.12 锁
@@ -391,7 +393,7 @@ ironrdp-tokio = { version = "0.12", features = ["reqwest"] }
 ironrdp-tls = { version = "0.3", features = ["rustls"] }
 # FastPath 帧边界适配使用同一份解压器，避免为识别帧标记重复解压。
 ironrdp-bulk = "0.2"
-# macOS 硬解 RDP GFX 的 H.264（见 winssh-rdp 的 videotoolbox）：VideoToolbox /
+# macOS 硬解 RDP GFX 的 H.264（见 neoshell-rdp 的 videotoolbox）：VideoToolbox /
 # CoreVideo / CoreMedia 的 objc2 绑定，与 gpui 同一 objc2 家族；仅 macOS target 引入。
 objc2-core-foundation = "0.3"
 objc2-core-video = "0.3"
@@ -484,7 +486,7 @@ bytes = "1"
 # `src/service/webdav_service.rs`）。reqwest 0.13 里这几个入口都挂在这个特性下。
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
 
-# Docker 容器管理（见 crates/winssh-docker）。bollard 是 Rust 事实标准的异步
+# Docker 容器管理（见 crates/neoshell-docker）。bollard 是 Rust 事实标准的异步
 # Docker Engine API 客户端（Apache-2.0，活跃维护）。**默认特性关掉、只点 http 与
 # chrono**：http 带进 hyper-util（图上已有），chrono 让 stubs 的时间字段用 chrono
 # （图上已有）；不点 ssl（传输是 SSH，不需要 TLS）、不点 pipe（不连本机 socket）、
@@ -494,7 +496,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "j
 bollard = { version = "0.21", default-features = false, features = ["http", "chrono"] }
 # 把 russh 通道接进 bollard 的自定义传输要用到 hyper 本体与 hyper-util 的客户端：
 # 连接器实现 tower::Service<Uri>，返回的流包成 hyper 的 Read/Write（见
-# winssh-docker/src/connector.rs）。版本跟图上那一份走，不多编译一份东西。
+# neoshell-docker/src/connector.rs）。版本跟图上那一份走，不多编译一份东西。
 hyper = "1"
 hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
 tower-service = "0.3"
@@ -529,33 +531,33 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security_Authorization",
 ] }
 
-# 根包 `winssh-pro`（应用外壳）自己的依赖：全部经 `workspace = true` 继承上面
+# 根包 `neoshell`（应用外壳）自己的依赖：全部经 `workspace = true` 继承上面
 # 那份钉子。随着后端逐层下沉到 `crates/*`，这里会逐步瘦身，最终只剩 UI / main /
 # 托盘 / 单实例这些应用层真正直接用的东西。
 [dependencies]
-winssh-domain = { workspace = true }
-winssh-tls = { workspace = true }
-winssh-db = { workspace = true }
-winssh-easytier = { workspace = true }
-winssh-proxy = { workspace = true }
-winssh-ssh = { workspace = true }
-winssh-sftp = { workspace = true }
-winssh-localfs = { workspace = true }
-winssh-s3 = { workspace = true }
-winssh-serial = { workspace = true }
-winssh-telnet = { workspace = true }
-winssh-webdav = { workspace = true }
-winssh-ftp = { workspace = true }
-winssh-broker-protocol = { workspace = true }
-winssh-zmodem = { workspace = true }
-winssh-terminal = { workspace = true }
-winssh-desktop = { workspace = true }
-winssh-netstats = { workspace = true }
-winssh-vnc = { workspace = true }
-winssh-rdp = { workspace = true }
-winssh-monitor = { workspace = true }
-winssh-docker = { workspace = true }
-winssh-service = { workspace = true }
+neoshell-domain = { workspace = true }
+neoshell-tls = { workspace = true }
+neoshell-db = { workspace = true }
+neoshell-easytier = { workspace = true }
+neoshell-proxy = { workspace = true }
+neoshell-ssh = { workspace = true }
+neoshell-sftp = { workspace = true }
+neoshell-localfs = { workspace = true }
+neoshell-s3 = { workspace = true }
+neoshell-serial = { workspace = true }
+neoshell-telnet = { workspace = true }
+neoshell-webdav = { workspace = true }
+neoshell-ftp = { workspace = true }
+neoshell-broker-protocol = { workspace = true }
+neoshell-zmodem = { workspace = true }
+neoshell-terminal = { workspace = true }
+neoshell-desktop = { workspace = true }
+neoshell-netstats = { workspace = true }
+neoshell-vnc = { workspace = true }
+neoshell-rdp = { workspace = true }
+neoshell-monitor = { workspace = true }
+neoshell-docker = { workspace = true }
+neoshell-service = { workspace = true }
 anyhow = { workspace = true }
 gpui-kit = { workspace = true }
 gpui-fps = { workspace = true }
@@ -609,16 +611,16 @@ aws-lc-rs = { workspace = true }
 windows-sys = { workspace = true }
 
 [dev-dependencies]
-# 上层（服务层/端口转发对话框）的测试要用 `winssh-ssh` 里那台进程内假
+# 上层（服务层/端口转发对话框）的测试要用 `neoshell-ssh` 里那台进程内假
 # sshd（`ssh::exec::fake`），它门在 `test-support` 特性后面；这里点亮，正式构建不带。
-winssh-ssh = { workspace = true, features = ["test-support"] }
-# 同理：服务层测试要用 `winssh-webdav` 里那台回环假 WebDAV 服务器。
-winssh-webdav = { workspace = true, features = ["test-support"] }
-# 同理：zmodem 传输面板的测试要用 `winssh-terminal` 里那个离线“收件箱”
+neoshell-ssh = { workspace = true, features = ["test-support"] }
+# 同理：服务层测试要用 `neoshell-webdav` 里那台回环假 WebDAV 服务器。
+neoshell-webdav = { workspace = true, features = ["test-support"] }
+# 同理：zmodem 传输面板的测试要用 `neoshell-terminal` 里那个离线“收件箱”
 # （`take_sent_by_test`）验协议方向。
-winssh-terminal = { workspace = true, features = ["test-support"] }
+neoshell-terminal = { workspace = true, features = ["test-support"] }
 # 同理：ui 测试要用服务层各 `*Service::in_memory_blocking` 搭内存库。
-winssh-service = { workspace = true, features = ["test-support"] }
+neoshell-service = { workspace = true, features = ["test-support"] }
 # 让界面能在无窗口的测试里真的画一遍（`TestAppContext` + `window.draw`）。
 # 有些错只在完整的 layout/prepaint/paint 走完之后才暴露 —— 比如元素树自己
 # 套自己，编译期看不出来，跑起来是栈溢出。门面 crate 的 `test-support` 转开的就是

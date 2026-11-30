@@ -479,7 +479,7 @@
     <h2>落点（后端 / 分层）</h2>
     <div class="cols">
       <div class="col">
-        <b>winssh-docker</b> 加 <code>swarm</code> 模块：类型（ServiceSummary/ServiceDetail/TaskSummary/NodeSummary/SwarmInfo）+ client 方法
+        <b>neoshell-docker</b> 加 <code>swarm</code> 模块：类型（ServiceSummary/ServiceDetail/TaskSummary/NodeSummary/SwarmInfo）+ client 方法
         （<code>swarm_info</code>、<code>list_services</code>、<code>inspect_service</code>、<code>service_logs</code>、<code>scale_service</code>、<code>remove_service</code>、<code>list_tasks</code>、<code>list_nodes</code>、<code>inspect_node</code>、<code>set_node_availability</code>）。
         scale/availability 内部先 inspect 取 version 再 update。<br>
         <b>DockerService</b> 加对应入口（长流 service_logs 走现有 channel 模式）。

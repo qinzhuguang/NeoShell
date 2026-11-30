@@ -91,6 +91,6 @@ CARGO_TARGET_DIR=target/vendor-egfx cargo test --manifest-path vendor/ironrdp-eg
     to_rgba_cost -- --ignored --nocapture
 # 量尺：打印新旧两边的中位数
 
-cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1
-# 应用侧接的是这份副本（`cargo tree -p winssh-rdp -i ironrdp-egfx` 显示 path）
+cargo test --release -p neoshell-rdp -p neoshell-desktop -- --test-threads=1
+# 应用侧接的是这份副本（`cargo tree -p neoshell-rdp -i ironrdp-egfx` 显示 path）
 ```

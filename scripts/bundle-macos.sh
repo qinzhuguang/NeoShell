@@ -3,13 +3,13 @@ set -euo pipefail
 
 # 编译打包 macOS 原生 .app bundle 并自动集成图标与 Info.plist
 TARGET="${1:-}"
-APP_NAME="WinSSH Pro"
+APP_NAME="NeoShell"
 BUNDLE_DIR="target/${TARGET:+${TARGET}/}release/${APP_NAME}.app"
 CONTENTS_DIR="${BUNDLE_DIR}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 
-BIN_PATH="target/${TARGET:+${TARGET}/}release/winssh-pro"
+BIN_PATH="target/${TARGET:+${TARGET}/}release/neoshell"
 
 if [[ ! -f "${BIN_PATH}" ]]; then
     echo "Binary not found at ${BIN_PATH}, building release binary..."
@@ -25,20 +25,20 @@ rm -rf "${BUNDLE_DIR}"
 mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 
 # 1. 拷贝二进制
-cp "${BIN_PATH}" "${MACOS_DIR}/winssh-pro"
-chmod +x "${MACOS_DIR}/winssh-pro"
+cp "${BIN_PATH}" "${MACOS_DIR}/neoshell"
+chmod +x "${MACOS_DIR}/neoshell"
 
 # 1.5 拷贝 privileged helper（broker）。
 #    helper 的位置是 macOS privileged helper 的约定
 #    （`Contents/Library/LaunchServices/`）—— `broker_binary_path` 在
 #    打包出来的 `.app` 里就是去那里找它。没编过 broker 也无所谓：
 #    应用自己会说"没找到 broker"。
-BROKER_BIN="target/${TARGET:+${TARGET}/}release/winssh-broker"
+BROKER_BIN="target/${TARGET:+${TARGET}/}release/neoshell-broker"
 LAUNCH_SERVICES_DIR="${CONTENTS_DIR}/Library/LaunchServices"
 if [[ -f "${BROKER_BIN}" ]]; then
     mkdir -p "${LAUNCH_SERVICES_DIR}"
-    cp "${BROKER_BIN}" "${LAUNCH_SERVICES_DIR}/winssh-broker"
-    chmod +x "${LAUNCH_SERVICES_DIR}/winssh-broker"
+    cp "${BROKER_BIN}" "${LAUNCH_SERVICES_DIR}/neoshell-broker"
+    chmod +x "${LAUNCH_SERVICES_DIR}/neoshell-broker"
 fi
 
 # 2. 拷贝 Info.plist，版本号从 Cargo.toml 覆盖进去：plist 里手写的那份是兜底，

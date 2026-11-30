@@ -146,7 +146,7 @@
     /// 这块面板一帧要多少 CPU。**平时不跑**（`#[ignore]`），要量的时候：
     ///
     /// ```text
-    /// cargo test --release --bin winssh-pro monitor::tests::frame_cost \
+    /// cargo test --release --bin neoshell monitor::tests::frame_cost \
     ///     -- --ignored --nocapture --test-threads=1
     /// ```
     ///

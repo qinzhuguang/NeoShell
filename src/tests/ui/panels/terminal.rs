@@ -14,7 +14,7 @@
     /// `RUST_MIN_STACK` 的，所以画一帧到底要多少栈可以直接卡出来：
     ///
     /// ```text
-    /// RUST_MIN_STACK=1048576 cargo test --bin winssh-pro ui::panels::terminal::tests
+    /// RUST_MIN_STACK=1048576 cargo test --bin neoshell ui::panels::terminal::tests
     /// ```
     ///
     /// 崩的那天量出来是 1.0~1.25 MiB，而 MSVC 给可执行文件的默认栈正好 1 MiB
@@ -587,7 +587,7 @@
     /// 这条标签页一帧要多少 CPU。**平时不跑**（`#[ignore]`），要量的时候：
     ///
     /// ```text
-    /// cargo test --release --bin winssh-pro terminal::tests::frame_cost \
+    /// cargo test --release --bin neoshell terminal::tests::frame_cost \
     ///     -- --ignored --nocapture --test-threads=1
     /// ```
     ///

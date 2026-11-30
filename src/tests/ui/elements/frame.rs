@@ -3,7 +3,7 @@
         Context, Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     };
     use image::{Frame, RgbaImage};
-    use winssh_desktop::{DesktopFrame, TiledFrame};
+    use neoshell_desktop::{DesktopFrame, TiledFrame};
 
     struct ScrollHarness {
         frame: Arc<DesktopFrame>,

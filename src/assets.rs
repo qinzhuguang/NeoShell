@@ -27,7 +27,7 @@ pub const FLAG_EMOJI_FONT: &[u8] = include_bytes!("../assets/fonts/Twemoji.Mozil
 
 /// 应用图标的原始 PNG 字节。托盘要自己解一遍、缩到托盘区那个尺寸再交出去
 /// （`src/tray/mod.rs`），所以这里给的是字节而不是 GPUI 的图片资源 ——
-/// 那条路（`img("app-icon.png")`）是给界面里画的，托盘用不上。
+/// 界面上画的是 `img("app-icon.svg")`（矢量，登记在下面 `OWNED` 里），托盘用不上。
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/app-icon.png");
 
@@ -136,7 +136,7 @@ const OWNED: &[(&str, &[u8])] = &[
     ),
     ("logo.svg", include_bytes!("../assets/logo.svg")),
     ("logo-slim.svg", include_bytes!("../assets/logo-slim.svg")),
-    ("app-icon.png", include_bytes!("../assets/app-icon.png")),
+    ("app-icon.svg", include_bytes!("../assets/app-icon.svg")),
     (
         "icons/laptop.svg",
         include_bytes!("../assets/icons/laptop.svg"),

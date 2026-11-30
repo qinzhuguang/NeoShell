@@ -33,7 +33,7 @@ use gpui_kit::{
 };
 use gpui_kit::{RenderImage, point};
 use image::{Frame, RgbaImage};
-use winssh_desktop::{DESKTOP_TILE, DesktopFrame, TiledFrame};
+use neoshell_desktop::{DESKTOP_TILE, DesktopFrame, TiledFrame};
 
 /// 替换桌面或指针图像，同时释放旧图在所有窗口的纹理图集项。
 /// RenderImage 的 Arc 释放只回收 CPU 字节，不能替代 GPUI 的 drop_image。

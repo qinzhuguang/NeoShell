@@ -14,7 +14,7 @@
             name: "net-test".into(),
             kind: HostKind::EasyTier,
             user: "".into(),
-            hostname: "winssh-panel-test".into(),
+            hostname: "neoshell-panel-test".into(),
             port: 0,
             platform: "".into(),
             auth_method: AuthMethod::Password,
@@ -159,7 +159,7 @@
     /// 这块面板一帧要多少 CPU。**平时不跑**（`#[ignore]`），要量的时候：
     ///
     /// ```text
-    /// cargo test --release --bin winssh-pro easytier::tests::frame_cost \
+    /// cargo test --release --bin neoshell easytier::tests::frame_cost \
     ///     -- --ignored --nocapture --test-threads=1
     /// ```
     ///
@@ -334,7 +334,7 @@
             let mut edited = test_host();
             edited.hostname = "renamed-net".into();
             panel.reopen(edited, cx);
-            assert_eq!(panel.host.hostname, "winssh-panel-test", "在网里不换配置");
+            assert_eq!(panel.host.hostname, "neoshell-panel-test", "在网里不换配置");
             assert_eq!(panel.phase, NetworkPhase::Running, "也不打断");
 
             // 退出之后再连：换上新配置（它照样没有节点，校验会拦下来）。

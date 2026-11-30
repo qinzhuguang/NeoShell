@@ -56,9 +56,9 @@ use gpui_kit::{
     Stateful, StatefulInteractiveElement as _, Styled as _, Subscription, Task, WeakEntity, Window,
     div, prelude::FluentBuilder as _, px,
 };
+use neoshell_domain::settings::sftp::SftpLaunchMode;
 use russh::client::Handle;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
-use winssh_domain::settings::sftp::SftpLaunchMode;
 
 use super::sftp_editor::{SavedHandler as SftpSavedHandler, ServerIdentity, SftpEditorPanel};
 use crate::ui::{
@@ -1635,7 +1635,8 @@ impl SftpPanel {
         // 换了通道就是换了文件系统：旧的条目与"停在哪一格"都不该留着。
         self.remote = Pane::default();
         self.remote_path.clear();
-        self.path_input.update(cx, |state, cx| state.set_value("", window, cx));
+        self.path_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
         if self.open {
             self.enter_remote_home(window, cx);
         }
@@ -2899,9 +2900,7 @@ impl SftpPanel {
             self.reload_if_current(&dir, window, cx);
             return;
         }
-        target.update(cx, |target, cx| {
-            target.reload_if_current(&dir, window, cx)
-        });
+        target.update(cx, |target, cx| target.reload_if_current(&dir, window, cx));
     }
 
     /// 把一批远端条目下载到当前本地目录。落点只问一次 —— 一批文件不该被问 N 次
@@ -3225,9 +3224,7 @@ impl SftpPanel {
         if ids.is_empty() {
             return;
         }
-        let all_paused = ids
-            .iter()
-            .all(|id| self.running[id].1.is_paused());
+        let all_paused = ids.iter().all(|id| self.running[id].1.is_paused());
         for id in &ids {
             let (_, handle) = &self.running[id];
             if all_paused {
@@ -3508,11 +3505,13 @@ impl SftpPanel {
             let p_toggle = panel.clone();
             let path = current.clone();
             menu = menu.separator().item(
-                PopupMenuItem::new(if favorites.iter().any(|f| f.as_str() == current.as_str()) {
-                    t!("sftp.favorite_remove_current")
-                } else {
-                    t!("sftp.favorite_add_current")
-                })
+                PopupMenuItem::new(
+                    if favorites.iter().any(|f| f.as_str() == current.as_str()) {
+                        t!("sftp.favorite_remove_current")
+                    } else {
+                        t!("sftp.favorite_add_current")
+                    },
+                )
                 .on_click(move |_, window, app| {
                     let path = path.clone();
                     if let Some(panel) = p_toggle.upgrade() {
@@ -4466,7 +4465,7 @@ impl SftpPanel {
     fn accent_button(id: &'static str, label: SharedString, disabled: bool, cx: &App) -> Button {
         let accent = palette::blue();
         Button::new(id)
-            .small()
+            .xsmall()
             .flex_shrink_0()
             .label(label)
             .custom(
@@ -5066,15 +5065,13 @@ impl SftpPanel {
             .ghost()
             .xsmall()
             .flex_shrink_0()
-            .icon(
-                Icon::new(AppIcon::Bookmark)
-                    .with_size(px(12.))
-                    .text_color(if favorites.is_empty() {
-                        palette::idle(cx)
-                    } else {
-                        palette::amber()
-                    }),
-            )
+            .icon(Icon::new(AppIcon::Bookmark).with_size(px(12.)).text_color(
+                if favorites.is_empty() {
+                    palette::idle(cx)
+                } else {
+                    palette::amber()
+                },
+            ))
             .tooltip(t!("sftp.favorites_menu_tooltip"))
             .disabled(!service_ready)
             .dropdown_menu(move |menu, window, cx| {

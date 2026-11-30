@@ -7,11 +7,11 @@ _version: 2
 # 名字两种语言必须一致 —— 少一个不会编译报错，只会在界面上留下一段 `%{name}`。
 
 app.name:
-  en: WinSSH Pro
-  zh-CN: WinSSH Pro
+  en: NeoShell
+  zh-CN: NeoShell
 
 # ── macOS 原生应用菜单（顶部菜单栏，见 src/ui/app_menu.rs） ───────────────
-# hide / quit 是前缀，运行时拼上 `app.name`（"Hide WinSSH Pro" / "退出 WinSSH Pro"）。
+# hide / quit 是前缀，运行时拼上 `app.name`（"Hide NeoShell" / "退出 NeoShell"）。
 menu.settings:
   en: Settings…
   zh-CN: 设置…
@@ -127,7 +127,7 @@ welcome.title:
   zh-CN: 欢迎
 welcome.tagline:
   en: A fast, native SSH client
-  zh-CN: 原生高性能 SSH 客户端
+  zh-CN: 基于 Rust GPUI 的高性能 SSH 客户端
 welcome.browse_hosts:
   en: Browse hosts
   zh-CN: 浏览主机
@@ -188,7 +188,7 @@ session_info.docker:
   en: Docker
   zh-CN: Docker
 
-# ── Docker 容器管理（右栏 Docker 页 + 详情弹窗，见 crates/winssh-docker） ──────
+# ── Docker 容器管理（右栏 Docker 页 + 详情弹窗，见 crates/neoshell-docker） ──────
 docker.state.created:
   en: Created
   zh-CN: 已创建
@@ -717,7 +717,7 @@ shell_integration.label:
   en: Install shell integration on this host
   zh-CN: 为此主机安装 shell 集成
 shell_integration.note_off:
-  en: The remote shell emits no OSC 133 marks, so nothing gets recorded. Turn this on and WinSSH Pro types one line into the shell on every connect.
+  en: The remote shell emits no OSC 133 marks, so nothing gets recorded. Turn this on and NeoShell types one line into the shell on every connect.
   zh-CN: 远端 shell 未输出 OSC 133 标记，无法记录命令。开启后，每次连接此主机时会自动在 shell 中输入一行命令。
 shell_integration.note_on:
   en: Installed on every connect (bash / zsh). Turning it off stops the next connect — the shell already running keeps its marks until you reconnect.
@@ -726,8 +726,8 @@ shell_integration.confirm_title:
   en: Type this into the remote shell?
   zh-CN: 是否向远端 shell 输入此命令？
 shell_integration.confirm_body:
-  en: WinSSH Pro will run the line below in this session, and again on every future connect to this host. It only sets prompt hooks (PS0/PS1/PROMPT_COMMAND on bash 4.4+, precmd/preexec on zsh) so the shell reports where each command starts, ends and what it exited with. Nothing is written to disk, and it lasts only as long as the shell. Make sure the session is sitting at a prompt — the keystrokes go wherever the input goes.
-  zh-CN: WinSSH Pro 会在当前会话中执行以下命令，并在以后每次连接此主机时自动执行。该命令仅设置提示符钩子（bash 4.4+ 走 PS0/PS1/PROMPT_COMMAND，zsh 走 precmd/preexec），使 shell 报告每条命令的起止与退出码；不写入磁盘，仅在 shell 生命周期内有效。执行前请确认会话处于提示符状态 —— 这些字符会进入当前正在读取输入的程序。
+  en: NeoShell will run the line below in this session, and again on every future connect to this host. It only sets prompt hooks (PS0/PS1/PROMPT_COMMAND on bash 4.4+, precmd/preexec on zsh) so the shell reports where each command starts, ends and what it exited with. Nothing is written to disk, and it lasts only as long as the shell. Make sure the session is sitting at a prompt — the keystrokes go wherever the input goes.
+  zh-CN: NeoShell 会在当前会话中执行以下命令，并在以后每次连接此主机时自动执行。该命令仅设置提示符钩子（bash 4.4+ 走 PS0/PS1/PROMPT_COMMAND，zsh 走 precmd/preexec），使 shell 报告每条命令的起止与退出码；不写入磁盘，仅在 shell 生命周期内有效。执行前请确认会话处于提示符状态 —— 这些字符会进入当前正在读取输入的程序。
 shell_integration.script_caption:
   en: Sent verbatim, as one line
   zh-CN: 按原文整行发送
@@ -1506,8 +1506,8 @@ rdp.perf_wan:
   zh-CN: 窄带（关壁纸/主题）
 
 broker.runtime.broker_missing:
-  en: "Could not find winssh-broker.exe next to the application."
-  zh-CN: "应用旁边找不到 winssh-broker.exe。"
+  en: "Could not find neoshell-broker.exe next to the application."
+  zh-CN: "应用旁边找不到 neoshell-broker.exe。"
 
 # ── EasyTier 组网（协议层与中心区那块状态面板，见 src/easytier/） ─────────
 easytier.access_socks5:
@@ -1666,10 +1666,10 @@ easytier.start_failed_tun:
 easytier.start_timeout:
   en: "The node did not start within %{secs} seconds"
   zh-CN: "节点未在 %{secs} 秒内启动"
-# 虚拟网卡那一档的提权 host（winssh-easytier-host，经 broker 拉起）。
+# 虚拟网卡那一档的提权 host（neoshell-easytier-host，经 broker 拉起）。
 easytier.host_missing:
-  en: "Could not find winssh-easytier-host.exe next to the application."
-  zh-CN: "应用旁边找不到 winssh-easytier-host.exe。"
+  en: "Could not find neoshell-easytier-host.exe next to the application."
+  zh-CN: "应用旁边找不到 neoshell-easytier-host.exe。"
 easytier.host_failed:
   en: "Could not start the elevated network host: %{error}"
   zh-CN: "组网提权进程启动失败：%{error}"
@@ -2082,8 +2082,8 @@ host_form.easytier_proxy_networks_placeholder:
   en: "192.168.1.0/24"
   zh-CN: "192.168.1.0/24"
 host_form.easytier_proxy_networks_hint:
-  en: "One per line, like easytier-core -n: other nodes reach these subnets (usually the LAN this computer is on) through this node, e.g. 192.168.1.0/24. If a subnet clashes with someone else's, map it, e.g. 192.168.1.0/24->10.1.1.0/24, and the others use the latter. Either access mode can act as the gateway, but forwarding ping for others needs WinSSH Pro to run as administrator (TCP and UDP are not affected). Leave it empty to share nothing."
-  zh-CN: "一行一个，写法同 easytier-core -n：其他节点经本机访问这些网段（通常为本机所在局域网），如 192.168.1.0/24。与他人的网段冲突时需加映射，如 192.168.1.0/24->10.1.1.0/24，其他节点使用后者访问。两种接入方式均可作为网关，但替其他节点转发 ping 须以管理员身份运行 WinSSH Pro（TCP/UDP 不受影响）。留空则不代理。"
+  en: "One per line, like easytier-core -n: other nodes reach these subnets (usually the LAN this computer is on) through this node, e.g. 192.168.1.0/24. If a subnet clashes with someone else's, map it, e.g. 192.168.1.0/24->10.1.1.0/24, and the others use the latter. Either access mode can act as the gateway, but forwarding ping for others needs NeoShell to run as administrator (TCP and UDP are not affected). Leave it empty to share nothing."
+  zh-CN: "一行一个，写法同 easytier-core -n：其他节点经本机访问这些网段（通常为本机所在局域网），如 192.168.1.0/24。与他人的网段冲突时需加映射，如 192.168.1.0/24->10.1.1.0/24，其他节点使用后者访问。两种接入方式均可作为网关，但替其他节点转发 ping 须以管理员身份运行 NeoShell（TCP/UDP 不受影响）。留空则不代理。"
 host_form.easytier_peers_hint:
   en: "One per line: a public server or any node that listens, e.g. tcp://public.easytier.cn:11010. Every EasyTier tunnel works (tcp, udp, ws, wss, quic, wg), as do discovery addresses (txt://, srv://, http(s)://); the port may be left out. faketcp is not built in: it needs raw sockets and, on Windows, Npcap."
   zh-CN: "一行一个：公共服务器或任何监听中的节点，如 tcp://public.easytier.cn:11010。EasyTier 的隧道均可用（tcp、udp、ws、wss、quic、wg），节点发现地址（txt://、srv://、http(s)://）同样支持；端口可省略。faketcp 未编入：需要原始套接字权限，Windows 上还需安装 Npcap。"
@@ -2118,8 +2118,8 @@ host_form.easytier_access_socks5_hint:
   en: "User space needs no administrator rights: the node opens a SOCKS5 entry on 127.0.0.1, and hosts in this app reach the network by choosing Via EasyTier network as their proxy. Other nodes cannot reach this computer by its virtual IP in this mode."
   zh-CN: "用户态无需管理员权限：本机在 127.0.0.1 上开放 SOCKS5 入口，本应用中的主机将代理设为「经 EasyTier 组网」即可进入此网络。此模式下其他节点无法通过虚拟 IP 访问本机。"
 host_form.easytier_access_tun_hint:
-  en: "A virtual NIC lets every program on this computer reach the network, but WinSSH Pro must run as administrator (root), and on Windows wintun.dll must sit next to the program."
-  zh-CN: "虚拟网卡让本机所有程序都能直接访问此网络，但 WinSSH Pro 须以管理员（root）身份运行，Windows 上还需 wintun.dll 与程序同目录。"
+  en: "A virtual NIC lets every program on this computer reach the network, but NeoShell must run as administrator (root), and on Windows wintun.dll must sit next to the program."
+  zh-CN: "虚拟网卡让本机所有程序都能直接访问此网络，但 NeoShell 须以管理员（root）身份运行，Windows 上还需 wintun.dll 与程序同目录。"
 host_form.field_easytier_latency_first:
   en: "Latency-first routing"
   zh-CN: "延迟优先选路"
@@ -2491,8 +2491,8 @@ vault.export_empty:
 
 # ── 保险箱窗口（独立窗口里的全屏保险箱） ─────────────────────────────────
 vault_window.window_title:
-  en: WinSSH Pro — Vault
-  zh-CN: WinSSH Pro — 保险箱
+  en: NeoShell — Vault
+  zh-CN: NeoShell — 保险箱
 vault_window.title:
   en: Account, key and token vault
   zh-CN: 账号密码与私钥保险箱
@@ -2921,8 +2921,8 @@ key_generator.field_comment:
   en: Comment
   zh-CN: 注释
 key_generator.comment_placeholder:
-  en: winssh@workstation
-  zh-CN: winssh@workstation
+  en: neoshell@workstation
+  zh-CN: neoshell@workstation
 key_generator.field_passphrase:
   en: Passphrase (optional)
   zh-CN: 私钥口令(可选)
@@ -4720,11 +4720,11 @@ trusted_hosts.confirm_delete:
 
 # ── 终端内主机信任相关提示 ────────────────────────────────────────────────────
 terminal.banner_trust_rejected:
-  en: '[WinSSH] Host identity not verified — connection cancelled.'
-  zh-CN: '[WinSSH] 主机身份未确认，连接已取消。'
+  en: '[NeoShell] Host identity not verified — connection cancelled.'
+  zh-CN: '[NeoShell] 主机身份未确认，连接已取消。'
 terminal.banner_key_change_rejected:
-  en: '[WinSSH] Host key replacement declined — connection cancelled.'
-  zh-CN: '[WinSSH] 已拒绝替换主机密钥，连接已取消。'
+  en: '[NeoShell] Host key replacement declined — connection cancelled.'
+  zh-CN: '[NeoShell] 已拒绝替换主机密钥，连接已取消。'
 
 # ── 终端里的 rz / sz 文件收发（ZMODEM，见 src/zmodem/） ───────────────────────
 zmodem.bad_file_name:
@@ -5254,8 +5254,8 @@ host_form.webdav_insecure_off:
   en: "Off"
   zh-CN: "关"
 host_form.webdav_root_placeholder:
-  en: /winssh
-  zh-CN: /winssh
+  en: /neoshell
+  zh-CN: /neoshell
 host_form.webdav_hint:
   en: The server URL goes in the "Server URL" field on the connection page, including the WebDAV mount path (e.g. https://host/dav); the account and password go on the auth page. Root directory is where the file panel starts, relative to that URL; leave it empty to start at the URL itself. Basic sends the password in clear base64, so use it over https only. Self-signed servers can't be pinned by fingerprint the way SSH hosts are — "Skip certificate check" turns verification off entirely, so only turn it on for hosts you trust.
   zh-CN: 服务器地址填在「连接」页的「服务器地址 (URL)」，要带上 WebDAV 的挂载路径（例如 https://host/dav）；账号密码填在「认证」页。根目录是文件面板的起点，相对这个地址；留空就从地址本身开始。「自动」会先探一次服务器要的是 Basic 还是 Digest。Basic 把密码按 base64 明文发出去，只应在 https 上用。自签名证书没法像 SSH 主机那样按指纹钉住 —— 「跳过证书校验」是把校验整个关掉，只对你信得过的主机开。
@@ -5264,5 +5264,5 @@ tray.show_window:
   en: Show main window
   zh-CN: 显示主窗口
 tray.quit:
-  en: Quit WinSSH Pro
-  zh-CN: 退出 WinSSH Pro
+  en: Quit NeoShell
+  zh-CN: 退出 NeoShell

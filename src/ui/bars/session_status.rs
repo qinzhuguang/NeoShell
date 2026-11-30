@@ -486,7 +486,7 @@ pub(crate) fn link_stats_group(
 }
 
 /// 桌面面板（RDP / VNC）的帧率格：上一秒呈现到画面的桌面平均帧率，计数在
-/// [`winssh_desktop::FpsMeter`]，面板按一秒一拍采样后交给这里画。和速率格
+/// [`neoshell_desktop::FpsMeter`]，面板按一秒一拍采样后交给这里画。和速率格
 /// 一样值不上色 —— 0 FPS（画面空闲）与 120 FPS 都是正常状态。
 ///
 /// `None` 是还没采到第一拍，摆破折号；悬浮提示由调用方给，好让它说清口径。

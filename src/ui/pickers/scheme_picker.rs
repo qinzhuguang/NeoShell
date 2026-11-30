@@ -59,18 +59,18 @@ const PREVIEW_PROBE: &str = "scheme-picker-preview";
 /// 带 SGR 转义：提示符绿、目录蓝、改动红、分支名青，一屏里同时看得见底色、
 /// 前景和四五个 ANSI 色 —— 挑配色看的就是这个，一列色点做不到。
 const SAMPLE: &[u8] = b"\
-\x1b[32mkali@winssh\x1b[0m:\x1b[34m~/work\x1b[0m$ ssh root@10.0.0.8\r\n\
+\x1b[32mkali@neoshell\x1b[0m:\x1b[34m~/work\x1b[0m$ ssh root@10.0.0.8\r\n\
 Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0 x86_64)\r\n\
 \r\n\
 Last login: Wed Oct 22 09:14:07 2026 from 10.0.0.2\r\n\
-\x1b[32mkali@winssh\x1b[0m:\x1b[34m~/work\x1b[0m$ ls -la\r\n\
+\x1b[32mkali@neoshell\x1b[0m:\x1b[34m~/work\x1b[0m$ ls -la\r\n\
 total 28\r\n\
 \x1b[34mdrwxr-xr-x\x1b[0m  5 kali kali 4096 Oct 22 .\r\n\
 \x1b[34mdrwxr-xr-x\x1b[0m 12 kali kali 4096 Oct 20 ..\r\n\
 -rw-r--r--  1 kali kali  734 Oct 22 \x1b[33mnotes.md\x1b[0m\r\n\
 \x1b[34mdrwx------\x1b[0m  2 kali kali 4096 Oct 21 .ssh\r\n\
 \r\n\
-\x1b[32mkali@winssh\x1b[0m:\x1b[34m~/work\x1b[0m$ git status\r\n\
+\x1b[32mkali@neoshell\x1b[0m:\x1b[34m~/work\x1b[0m$ git status\r\n\
 On branch \x1b[36mmain\x1b[0m\r\n\
 Your branch is up to date with 'origin/main'.\r\n\
 \r\n\

@@ -126,7 +126,7 @@ Raw24、宽高裁剪与大矩形分条、SlowPath/FastPath 压缩历史、混合
 如实机仍有异常，可以人工从终端启动新构建并保留协议路径日志：
 
 ```sh
-RUST_LOG=winssh_pro::rdp=debug ./target/release/winssh-pro
+RUST_LOG=neoshell::rdp=debug ./target/release/neoshell
 ```
 
 日志会首次记录 FastPath/SlowPath 类型、压缩/分片、位图源裁剪，以及只用
@@ -143,7 +143,7 @@ End 的 Surface 分帧模式，不记录像素正文或凭据。截图本身不�
 旧管线每帧把整屏画布复制一份、逐像素补 alpha，再交给 GPUI 一张新图——
 新 image id 意味着每帧整块纹理重传 GPU、旧纹理释放，4K 下每帧 33MB。
 
-新管线（`crates/winssh-rdp/src/tiles.rs`、`crates/winssh-desktop` 的
+新管线（`crates/neoshell-rdp/src/tiles.rs`、`crates/neoshell-desktop` 的
 `TiledFrame`/`DesktopFrame`）：
 
 - 桌面切成 256×256 的格子（边缘格可更小）。`Presentation` 收集
@@ -175,7 +175,7 @@ End 的 Surface 分帧模式，不记录像素正文或凭据。截图本身不�
 - vendor 补丁收缩：新批次 picky/rc.26 放宽了 aes-gcm 钉版，picky/sspi 两份
   RustCrypto 钉版补丁退役（目录留档待删）；`vendor/ironrdp-connector` 重做到
   0.12，只剩失效 lint expect 一处补丁。
-- 平台解码器：macOS 自研 VideoToolbox（`crates/winssh-rdp/src/videotoolbox.rs`，
+- 平台解码器：macOS 自研 VideoToolbox（`crates/neoshell-rdp/src/videotoolbox.rs`，
   同步解码出 NV12 全范围平面，拆 UV 交给 egfx 做 AVC444 拼合与色彩转换）；
   Windows 用上游 Media Foundation；Linux 暂无 AVC 档（egfx 自动滤掉 AVC
   能力，GFX 仍可用非 AVC 编码）。解码器建不起来只降档，不断会话。
@@ -207,15 +207,15 @@ H.264，硬解后按区域更新）。GPU 侧收益（未计入上表）：局�
 复现：
 
 ```sh
-cargo test --release -p winssh-rdp frame_copy_cost -- --ignored --nocapture --test-threads=1
+cargo test --release -p neoshell-rdp frame_copy_cost -- --ignored --nocapture --test-threads=1
 ```
 
 ### 验证范围
 
-自动：winssh-desktop 6 项、winssh-rdp 79 项（含 tile 缓存、GFX 能力协商、
-VideoToolbox NAL 拆分）、winssh-vnc 64 项、根包 UI 与面板测试全绿；
+自动：neoshell-desktop 6 项、neoshell-rdp 79 项（含 tile 缓存、GFX 能力协商、
+VideoToolbox NAL 拆分）、neoshell-vnc 64 项、根包 UI 与面板测试全绿；
 `cargo clippy --workspace --tests --no-deps` 无新增警告。VideoToolbox 真实
-码流实解测试标 `#[ignore]`（需 `WINSSH_H264_SAMPLE` 样本，注释里有生成方法）。
+码流实解测试标 `#[ignore]`（需 `NEOSHELL_H264_SAMPLE` 样本，注释里有生成方法）。
 
 实机（人工，不自动启动/截图）：Win10/11 带硬编的主机确认协商到 AVC444、
 拖动/视频场景的 CPU 与帧率对比；无 GFX 的旧服务器落回 RemoteFX 正常；
@@ -257,13 +257,13 @@ CPU 量尺本身变化不大（量尺不测 UI 侧 `replace_frame` 和 `paint_ti
 ### 验证
 
 ```sh
-cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1
+cargo test --release -p neoshell-rdp -p neoshell-desktop -- --test-threads=1
 cargo test --release -- ui::elements::frame::tests ui::panels::rdp -- --test-threads=1
-cargo test --release -p winssh-rdp frame_copy_cost -- --ignored --nocapture --test-threads=1
+cargo test --release -p neoshell-rdp frame_copy_cost -- --ignored --nocapture --test-threads=1
 cargo clippy --workspace --tests --no-deps
 ```
 
-winssh-rdp 79 项、winssh-desktop 6 项、UI 帧元素与 RDP 面板 20 项全绿；
+neoshell-rdp 79 项、neoshell-desktop 6 项、UI 帧元素与 RDP 面板 20 项全绿；
 clippy 无新增 error/warning（tiles.rs 的 loop-index 和 chunks_exact 建议为
 pre-existing）。
 
@@ -300,7 +300,7 @@ VideoToolbox 硬解 → NV12 CVPixelBuffer
 | VideoToolbox 输出格式从 NV12 改为 BGRA32 | `videotoolbox.rs` | 硬解直接出 BGRA，一次 `copy_from_slice` + R/B 交换 |
 | `supports_yuv420()` 返回 `false` | `videotoolbox.rs` | egfx 走 `decode()` 而非 `decode_yuv420().to_rgba()`，跳过 CPU 色彩转换 |
 | `decode()` 直接调 `decode_bgra()` | `videotoolbox.rs` | NV12 → Y/U/V 拆平面 → 逐像素 YUV→RGBA 两步 CPU 转换全部消除 |
-| `TiledFrame::tiles` 改为 `Arc<Vec<Arc<RenderImage>>>` | `winssh-desktop/lib.rs` | `TiledFrame` 和 `TileCache` 共享同一份 Arc |
+| `TiledFrame::tiles` 改为 `Arc<Vec<Arc<RenderImage>>>` | `neoshell-desktop/lib.rs` | `TiledFrame` 和 `TileCache` 共享同一份 Arc |
 | `TileCache::tiles` 同步改为 `Arc<Vec>` | `tiles.rs` | 每帧 `Arc::clone` 一次原子递增替代 `Vec::clone` 的 135 次 Arc clone + Vec 分配 |
 | `platform_h264_decoder` 加 `log::info!` | `session.rs` | 启动日志确认硬解生效 |
 
@@ -320,17 +320,17 @@ AVC444 PDU 如果到达会被 `on_unhandled_pdu` 安全跳过，不崩溃。
 ### 验证
 
 ```sh
-cargo test -p winssh-desktop -p winssh-rdp
+cargo test -p neoshell-desktop -p neoshell-rdp
 cargo test -- ui::elements::frame::tests
 ```
 
-winssh-desktop 6 项、winssh-rdp 79 项、UI 帧元素 8 项全绿。
-VideoToolbox 真实码流实解测试标 `#[ignore]`（需 `WINSSH_H264_SAMPLE`）。
+neoshell-desktop 6 项、neoshell-rdp 79 项、UI 帧元素 8 项全绿。
+VideoToolbox 真实码流实解测试标 `#[ignore]`（需 `NEOSHELL_H264_SAMPLE`）。
 
 启动时检查日志确认硬解生效：
 
 ```sh
-RUST_LOG=winssh_pro::rdp=info ./target/release/winssh-pro
+RUST_LOG=neoshell::rdp=info ./target/release/neoshell
 # 应看到: RDP: VideoToolbox H.264 硬解已启用（BGRA 直出，不走 YUV 中转）
 ```
 
@@ -404,11 +404,11 @@ RemoteFX 更新，每 2ms 间隙就触发一次完整的帧构建+发布，但 U
 ### 验证
 
 ```sh
-cargo test -p winssh-rdp
-cargo test --bin winssh-pro -- ui::elements::frame::tests
+cargo test -p neoshell-rdp
+cargo test --bin neoshell -- ui::elements::frame::tests
 ```
 
-winssh-rdp 79 项、UI 帧元素 8 项全绿。
+neoshell-rdp 79 项、UI 帧元素 8 项全绿。
 
 ## 第五轮：定位滚动 CPU 大头 = RemoteFX progressive 解码（vendor 优化）
 
@@ -418,13 +418,13 @@ winssh-rdp 79 项、UI 帧元素 8 项全绿。
 
 ### 测量手段（新增，可复用）
 
-- 会话线程分段计时：`WINSSH_RDP_PROF=1` 开启，每秒一行 `RDP prof` 日志
+- 会话线程分段计时：`NEOSHELL_RDP_PROF=1` 开启，每秒一行 `RDP prof` 日志
   （`session.rs` 的 `Prof`），区分包络适配 / ActiveStage 解码 / tile 打包。
   关闭时零开销。末尾三个字段量跨帧合并：`decode_fps`（解码帧率）、`recon/s`
   （progressive 重建率）、`coalesce=decode_fps/publishes`（>1 说明有帧被丢弃，
   延迟重建才有收益）。计数来自 vendored 解码器导出的两个累计原子值。
-- 实机量尺：`crates/winssh-rdp/src/tests/session/live.rs`（`#[ignore]`），真连
-  服务器、模拟滚轮、数呈现帧，`WINSSH_RDP_DUMP` 可存末帧 PNG 看远端内容。
+- 实机量尺：`crates/neoshell-rdp/src/tests/session/live.rs`（`#[ignore]`），真连
+  服务器、模拟滚轮、数呈现帧，`NEOSHELL_RDP_DUMP` 可存末帧 PNG 看远端内容。
   不自动启动应用、不截图界面。
 
 ### 实测结论（macOS arm64，release，对 10.211.55.5 的 Win11 虚拟机）
@@ -467,20 +467,20 @@ winssh-rdp 79 项、UI 帧元素 8 项全绿。
 ### 下一步：先量后建（已选定）
 
 路径 2 的收益取决于快滚时的丢帧率，必须先量。`Prof` 已加 `coalesce` 字段：
-**人工实机快滚网页** + `WINSSH_RDP_PROF=1` 跑应用，看 `coalesce`——稳定 > 1（如 2~3）
+**人工实机快滚网页** + `NEOSHELL_RDP_PROF=1` 跑应用，看 `coalesce`——稳定 > 1（如 2~3）
 才值得做呈现级延迟重建；≈1 则解码一帧呈现一帧，做了也白做。live 量尺的合成输入在
 目标 VM 上不一定生效（实测鼠标/键盘都不落地，远端停在桌面），丢帧率以人工实机为准。
 
 复现：
 
 ```sh
-WINSSH_RDP_PROF=1 cargo test --release -p winssh-rdp live_scroll -- --ignored --nocapture
+NEOSHELL_RDP_PROF=1 cargo test --release -p neoshell-rdp live_scroll -- --ignored --nocapture
 cargo test --manifest-path vendor/ironrdp-graphics/Cargo.toml --release
 ```
 
 ## 第六轮：跨帧合并延迟重建——尝试、残影、退回 eager（结论：正路是 H.264）
 
-2026-11-14。第五轮选定"先量后建"。人工实机快滚 + `WINSSH_RDP_PROF=1` 量得
+2026-11-14。第五轮选定"先量后建"。人工实机快滚 + `NEOSHELL_RDP_PROF=1` 量得
 `coalesce ≈ 2~3`，据此建了呈现级延迟重建（跨帧合并），**但实机出现残影，已退回 eager**。
 这一轮的价值是把"软件侧还能不能压 progressive 滚动 CPU"这个问题彻底量清、证伪。
 
@@ -527,7 +527,7 @@ cargo test --manifest-path vendor/ironrdp-graphics/Cargo.toml --release
   `reconstruct_pixels` 的 lazy 分支），解码器回到纯 eager。
 
 **保留**前几轮真正有收益的部分：graphics 的 `BTreeMap<_, Box<DecDwtQ>>` + `store_reference`
-原地复用 + `idwt` 内联（约一成），以及 `WINSSH_RDP_PROF` 量具（`decode_fps`/`recon/s`/
+原地复用 + `idwt` 内联（约一成），以及 `NEOSHELL_RDP_PROF` 量具（`decode_fps`/`recon/s`/
 `coalesce` 计数）。残影根因与"为何收益有限"记在本节与记忆里，知识不丢，代码不留坑。
 
 ### 结论
@@ -541,7 +541,7 @@ progressive 这条路的解码 CPU 是 codec 固有成本（标量逆 DWT + 定�
 
 ```sh
 cargo test --release --manifest-path vendor/ironrdp-graphics/Cargo.toml  # 252 项
-cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1 # 79 + 11 项
+cargo test --release -p neoshell-rdp -p neoshell-desktop -- --test-threads=1 # 79 + 11 项
 ```
 
 不自动启动应用、不截图界面（见 [[no-auto-launch-for-verification]]）。
@@ -595,15 +595,15 @@ cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1 # 79 + 
   利用 `(256·y + k) >> 8 == y + (k >> 8)`，色度项每个色度行算一次、铺成整行，
   两行亮度共用；输出一次分配到位。上游同方向的 PR Devolutions/IronRDP#2216 还开着，
   它发版后这份副本即可删除。
-- `crates/winssh-rdp/src/tiles.rs`：格子表改 `Arc::unwrap_or_clone(mem::take(..))`，
+- `crates/neoshell-rdp/src/tiles.rs`：格子表改 `Arc::unwrap_or_clone(mem::take(..))`，
   上一帧已放手时原地改、不克隆；删掉 `pixel` / `spare`。一个脏格子一次 256KB 分配是
   这条路的底价（缓冲随 `RenderImage` 交给 GPUI，收不回来），注释里写明了。
-- `crates/winssh-rdp/src/session.rs`：音频相关的通道收进 `attach_audio` 一处 —— 静态
+- `crates/neoshell-rdp/src/session.rs`：音频相关的通道收进 `attach_audio` 一处 —— 静态
   `rdpsnd`、两条音频 DVC，**外加一条空的 `Rdpdr`**（新依赖 `ironrdp-rdpdr 0.9`，与其余
   ironrdp 子 crate 同一批，`cargo tree -d` 无重复）。不宣告智能卡、不宣告磁盘，只让
   服务器看到这条通道在。回归测试 `audio_channels_bring_the_device_redirection_channel_along`
   守着"开音频必带 RDPDR"。
-- `crates/winssh-rdp/src/audio.rs`：**延迟关闭**。`close()` 不再拆流，只登记一个 2 秒后
+- `crates/neoshell-rdp/src/audio.rs`：**延迟关闭**。`close()` 不再拆流，只登记一个 2 秒后
   的期限（FreeRDP 早期版本也是这个思路）；期限内来了新的 wave 就取消，流一直开着；到期才由
   一条 `rdpsnd-linger` 线程真正关掉。会话结束（`Drop`）仍立即收走。期限判定是纯函数
   `Linger::verdict(now)`，测试在 `src/tests/audio.rs`（9 项）。
@@ -623,7 +623,7 @@ cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1 # 79 + 
 
 ### 如实的边界
 
-- **渲染没有真实会话的数。** 两张表都是进程内量尺，`WINSSH_RDP_PROF` 的分段 CPU 没在
+- **渲染没有真实会话的数。** 两张表都是进程内量尺，`NEOSHELL_RDP_PROF` 的分段 CPU 没在
   真实会话上重量。"滚动时会话线程 CPU 降一半上下"是拿第五轮的七成占比推出来的，
   不是量出来的。
 - **RLGR 熵解码没动**，它才是真串行（下一个符号从哪一位开始取决于上一个解出了什么）；
@@ -654,30 +654,30 @@ C 依赖 + FFI + 整个会话层重写，而上面的差距靠补丁就能追平
 ```sh
 cargo test --release --manifest-path vendor/ironrdp-graphics/Cargo.toml   # 257 项，1 ignored
 CARGO_TARGET_DIR=target/vendor-egfx   cargo test --release --manifest-path vendor/ironrdp-egfx/Cargo.toml     # 70 项，1 ignored
-cargo test --release -p winssh-rdp -p winssh-desktop -- --test-threads=1  # 87 + 11 项
+cargo test --release -p neoshell-rdp -p neoshell-desktop -- --test-threads=1  # 87 + 11 项
 
 # 两把量尺
 cargo test --release --manifest-path vendor/ironrdp-graphics/Cargo.toml   reconstruct_cost -- --ignored --nocapture
 CARGO_TARGET_DIR=target/vendor-egfx   cargo test --release --manifest-path vendor/ironrdp-egfx/Cargo.toml   to_rgba_cost -- --ignored --nocapture
 ```
 
-音频对真实服务器的协议级复验（地址与账号走环境变量，别写进文件；`WINSSH_RDP_LOG`
+音频对真实服务器的协议级复验（地址与账号走环境变量，别写进文件；`NEOSHELL_RDP_LOG`
 **不要**点 `ironrdp_connector`，它会把登录报文连密码一起打出来）：
 
 ```sh
-WINSSH_RDP_HOST=… WINSSH_RDP_USER=… WINSSH_RDP_PASS=… \
-WINSSH_RDP_SIZE=1280x720 WINSSH_RDP_SECONDS=14 WINSSH_RDP_SCROLL_RATE=1 \
-WINSSH_RDP_SETTLE=5 WINSSH_RDP_LOG=ironrdp_rdpsnd \
-WINSSH_RDP_LAUNCH='powershell -c "1..3|%{(New-Object Media.SoundPlayer C:\Windows\Media\Alarm01.wav).PlaySync()}"' \
-cargo test --release -p winssh-rdp live_scroll -- --ignored --nocapture
+NEOSHELL_RDP_HOST=… NEOSHELL_RDP_USER=… NEOSHELL_RDP_PASS=… \
+NEOSHELL_RDP_SIZE=1280x720 NEOSHELL_RDP_SECONDS=14 NEOSHELL_RDP_SCROLL_RATE=1 \
+NEOSHELL_RDP_SETTLE=5 NEOSHELL_RDP_LOG=ironrdp_rdpsnd \
+NEOSHELL_RDP_LAUNCH='powershell -c "1..3|%{(New-Object Media.SoundPlayer C:\Windows\Media\Alarm01.wav).PlaySync()}"' \
+cargo test --release -p neoshell-rdp live_scroll -- --ignored --nocapture
 # 期望依次看到：Audio output channel started ×2 → AudioFormat → Advertising audio output
 # formats → Training → Opened playback stream → Playing audio
 ```
 
 Windows 是**有声音要放时才协商格式**的：远端不出声，日志停在 `channel started` 是正常的，
 不代表没修好。接管已有会话时服务器会先给登录桌面再切到用户桌面，首帧后立刻发的按键
-会丢，所以要 `WINSSH_RDP_SETTLE`。
+会丢，所以要 `NEOSHELL_RDP_SETTLE`。
 
 待人工验：在应用里连一台真实 RDP 主机，放一段系统提示音和一段音乐，听有没有声音、
-尾音是否完整、连续播放是否顺；滚网页 / 放视频看 CPU（`WINSSH_RDP_PROF=1`）。
+尾音是否完整、连续播放是否顺；滚网页 / 放视频看 CPU（`NEOSHELL_RDP_PROF=1`）。
 不自动启动应用、不截图界面。

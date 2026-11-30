@@ -13,7 +13,7 @@
 | --- | --- |
 | rig 有记忆机制吗 | 有，但是"会话历史托管"这一档：`ConversationMemory` 契约 + agent 自动 load/save + 可插拔的窗口/降级/摘要策略。**没有**自动提炼长期记忆、跨会话沉淀那种能力。 |
 | 我们在用吗 | 没有。走的是 `.history(...)` + 我们自己的 `ai_conversation` / `ai_message` 两张表。而"传了 history 就整体绕过 memory"正是 rig 的语义，所以即便挂上 backend 也不会生效。 |
-| 升级到 0.45 的代价 | 不是小版本升级：中间隔着 0.43 那次架构重写。必改集中在 `crates/winssh-assistant/src/agent.rs`，粗估 300–500 行针对性改动加一轮兼容网关回归。 |
+| 升级到 0.45 的代价 | 不是小版本升级：中间隔着 0.43 那次架构重写。必改集中在 `crates/neoshell-assistant/src/agent.rs`，粗估 300–500 行针对性改动加一轮兼容网关回归。 |
 | 升级的必要性 | **低**。0.45 新增的是模型目录、citations、成本核算、rig-memory 重写、Bevy 编码内核；我们没有一项功能非它不可。风险主要来自行为变严（未知 finish reason、截断流、不支持的选项都会失败整个 run），而我们的主力是 DeepSeek / 智谱 / 千问 / 豆包这类兼容网关。 |
 
 ## 一、核实依据
@@ -26,7 +26,7 @@
 | docs.rs：`rig-memory` 0.42.0 与 latest（0.45.0）、`rig-agent` 0.45.0（crate / `agent` / `agent::hook` / `AgentHook` / `DispatchEvent` / `DispatchAction` / `ObservationAction` / `AgentBuilder` / `AgentRunner`）、`rig-core` 0.45.0（`tool` / `tool::contextual::Tool` / `completion` / `completion::message::Message` / `providers::openai` / `providers::anthropic`） | 0.45 目标态 API 的签名与文档 |
 | rig 仓库 `CHANGELOG.md`、`MIGRATING.md`（0.42→0.43 / 0.43→0.44 / 0.44→0.45 三节全文） | 破坏性变更的逐条出处与迁移草图 |
 | crates.io sparse index：`rig-memory`、`rig-core`、`rig-agent` 的 0.45.0 条目 | 版本可用性与特性表 |
-| `crates/winssh-assistant/src/agent.rs`、`thinking.rs`、`tests/assistant/agent.rs` | 我们的实际触点清单 |
+| `crates/neoshell-assistant/src/agent.rs`、`thinking.rs`、`tests/assistant/agent.rs` | 我们的实际触点清单 |
 
 `rig-memory` 已发布 0.1.0 → 0.45.0；0.42.0 与 0.43/0.44/0.45 均存在，版本与 rig 主版本同步。
 0.43.0 发布于 2026-09-30，0.44.0 发布于 2026-10-07，**0.45.0 发布于 2026-10-19**（本文写作当天）。
@@ -71,7 +71,7 @@
 
 ### 我们的现状
 
-- `crates/winssh-assistant/src/agent.rs` L618-L620 用 `agent.runner(prompt).history(history)`，
+- `crates/neoshell-assistant/src/agent.rs` L618-L620 用 `agent.runner(prompt).history(history)`，
   历史由 `ai_conversation` / `ai_message` 两张表经服务层供给，图片按 `HISTORY_IMAGE_LIMIT = 6`（L143）裁剪。
 - 全仓库没有 `.memory(`、`ConversationMemory`、`.conversation(` 的任何使用。
 - **0.45 变更**：`rig_core::memory` 整模块被删（`ConversationMemory` / `InMemoryConversationMemory` /
@@ -91,7 +91,7 @@
 | MSRV | CI `RUST_TOOLCHAIN: 1.99.0`（`release.yml` L56） | 0.43 要 1.95.0，0.45 要 **1.97.1** | 不用动 |
 | `rig-core` 特性 | `["reqwest","rustls"]` | 名字仍在，但 `reqwest = ["dep:rig-reqwest"]`、`rustls = ["rig-reqwest?/rustls", …]`，默认是 `["derive","rustls"]` | 特性照写，注释要补"reqwest 实体已拆成 `rig-reqwest`" |
 | `rig-agent` → `rig-core` | `default-features = false` | 仍是 `default-features = false` | 根 `Cargo.toml` L249-L252 那段"HTTP 后端要由我们这份点亮"的理由**不变** |
-| serde_json | — | 0.44 起 rig-core 打开 `preserve_order` + `float_roundtrip`，**Cargo 在整个二进制里统一** | 需回归所有"序列化后比字符串/字节"的地方：备份同步比对、mihomo 配置 diff、入库的 JSON 字段 |
+| serde_json | — | 0.44 起 rig-core 打开 `preserve_order` + `float_roundtrip`，**Cargo 在整个二进制里统一** | 需回归所有"序列化后比字符串/字节"的地方：入库的 JSON 字段 |
 
 ### 3.2 客户端与模型构造（`agent.rs` L493-L528、L532-L534）
 
@@ -230,7 +230,7 @@ rig 的 approval / plan-mode / 并行调度按它走 —— 有机会把 `local:
 
 | 步 | 内容 | 粗估 |
 | --- | --- | --- |
-| 1 | 只做编译迁移：3.1 版本与特性注释、3.2 客户端构造与去泛型、3.3 `AgentBuilder::new` / `agent.prompt`、3.4 `on_dispatch` 重写、3.5 usage/图片断言 | `crates/winssh-assistant/src/agent.rs` 为主，300–500 行 + 测试同步 |
+| 1 | 只做编译迁移：3.1 版本与特性注释、3.2 客户端构造与去泛型、3.3 `AgentBuilder::new` / `agent.prompt`、3.4 `on_dispatch` 重写、3.5 usage/图片断言 | `crates/neoshell-assistant/src/agent.rs` 为主，300–500 行 + 测试同步 |
 | 2 | 兼容网关回归：DeepSeek / 智谱 / 千问 / 豆包 各跑「带工具 / 带思考 / 中途停止 / 长回答被截断」四类对话，验证 finish_reason 与截断策略没把 run 打死 | 需要人工实机，禁自启动截图（项目规则） |
 | 3 | 收益项单独做：typed `GenerationOptions` / `provider_option` 替 thinking 表、`Tool::annotations` 替审核白名单、`run::project` 把工具轮次写进 `ai_message` | 与升级解耦 |
 
@@ -255,7 +255,7 @@ rig 的 approval / plan-mode / 并行调度按它走 —— 有机会把 `local:
 ## 六、实施结果（2026-10-21）
 
 第四节第 1 步（编译迁移）已做完，在分支 `rig-0.45-upgrade` 上。实际改动比第四节的估计小：
-`crates/winssh-assistant/src/agent.rs` +130 / −99 行（新增的多半是注释），外加测试。
+`crates/neoshell-assistant/src/agent.rs` +130 / −99 行（新增的多半是注释），外加测试。
 
 ### 6.1 实际改了什么
 

@@ -14,7 +14,7 @@
     impl TempDir {
         fn new(tag: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "winssh-pro-test-{tag}-{}",
+                "neoshell-test-{tag}-{}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
@@ -102,7 +102,7 @@
     #[test]
     fn knock_reaches_a_live_listener_and_gives_up_on_a_dead_one() {
         let dir = TempDir::new("knock");
-        let port_path = dir.path().join("winssh-pro.port");
+        let port_path = dir.path().join("neoshell.port");
 
         // 没人听：写着一个没人听的端口，敲不开就得如实说敲不开。
         std::fs::write(&port_path, "1\n").unwrap();
@@ -129,7 +129,7 @@
     #[test]
     fn wake_waits_out_a_port_file_that_has_not_landed_yet() {
         let dir = TempDir::new("late");
-        let port_path = dir.path().join("winssh-pro.port");
+        let port_path = dir.path().join("neoshell.port");
         // 主实例还在启动：端口文件要过一小会儿才落。次实例不该当场放弃。
         let writer_path = port_path.clone();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();

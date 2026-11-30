@@ -275,7 +275,7 @@ impl CredentialVaultWindow {
     /// 标题旁边那颗徽章。
     ///
     /// 秘密列用 AES-256-GCM 落库，主密钥在系统凭据库里（见
-    /// `winssh_service::credential_crypto`）；导出的 JSON 备份仍是明文，
+    /// `neoshell_service::credential_crypto`）；导出的 JSON 备份仍是明文，
     /// 那一档另行提醒。
     fn render_storage_badge(&self, cx: &App) -> impl IntoElement {
         let tone = palette::teal();

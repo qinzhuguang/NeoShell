@@ -543,7 +543,7 @@ impl CredentialVaultView {
     /// 挑一个落点，把备份写出去。
     fn write_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let suggested = format!(
-            "winssh-vault-backup-{}.json",
+            "neoshell-vault-backup-{}.json",
             chrono::Local::now().format("%Y-%m-%d")
         );
         let picked = cx.prompt_for_new_path(&LocalFileService::start_dir(), Some(&suggested));

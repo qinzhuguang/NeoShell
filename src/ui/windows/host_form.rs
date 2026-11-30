@@ -69,8 +69,8 @@ use crate::{
     },
     webdav::{AuthMode, WebdavSettings},
 };
+use neoshell_domain::settings::sftp::{SftpLaunchMode, SftpSettings};
 use rust_i18n::t;
-use winssh_domain::settings::sftp::{SftpLaunchMode, SftpSettings};
 
 /// 连接类型在下拉里的七档，顺序即 [`crate::host::HostKind`] 的编号顺序：
 /// 0 SSH、1 SFTP、2 VNC、3 RDP、4 Telnet、5 Serial、6 EasyTier。和认证方式一样按**下标**
@@ -324,7 +324,7 @@ impl PlatformItem {
             .gap_2()
             .child(
                 img(OsIcon::from_platform(self.0).path())
-                    .size(px(14.))
+                    .size(px(16.))
                     .flex_shrink_0(),
             )
             .child(self.0)
@@ -3271,7 +3271,7 @@ impl HostFormWindow {
         // 连接类型决定协议专属那一页挂不挂 —— 页在每次渲染时现拼，
         // 类型一换就整个消失/出现，不留空壳。
         let kind = self.form.read(cx).selected_kind(cx);
-        let settings = Settings::new(("winssh-host-form", self.page_seq))
+        let settings = Settings::new(("neoshell-host-form", self.page_seq))
             .with_group_variant(GroupBoxVariant::Fill)
             .sidebar_width(px(210.))
             .default_selected_index(SelectIndex {

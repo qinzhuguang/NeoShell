@@ -190,7 +190,7 @@ impl Yuv420Frame {
     /// streams ([MS-RDPEGFX] 3.3.8.3.1, "Color Conversion").
     ///
     /// [MS-RDPEGFX]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpegfx/da5c75f9-cd99-450c-98c4-014a496942b0
-    // PATCH(winssh-pro): upstream ran every pixel through `avc444::yuv_to_rgba`
+    // PATCH(neoshell): upstream ran every pixel through `avc444::yuv_to_rgba`
     // and grew the output with `extend_from_slice` — a capacity check, two
     // bounds checks and three multiplies per pixel, in a loop the compiler
     // could not vectorize. This is the whole-picture conversion every AVC420
@@ -240,7 +240,7 @@ impl Yuv420Frame {
 
 /// What a chroma row adds to each channel, one entry per pixel column.
 ///
-/// PATCH(winssh-pro): see [`Yuv420Frame::to_rgba`].
+/// PATCH(neoshell): see [`Yuv420Frame::to_rgba`].
 struct ChromaTerms {
     red: Vec<i16>,
     green: Vec<i16>,
@@ -651,7 +651,7 @@ mod openh264_impl {
 #[cfg(feature = "openh264")]
 pub use openh264_impl::OpenH264Decoder;
 
-// PATCH(winssh-pro): tests for the restructured `Yuv420Frame::to_rgba`.
+// PATCH(neoshell): tests for the restructured `Yuv420Frame::to_rgba`.
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -58,7 +58,7 @@ const SECTION_GAP: Pixels = px(9.);
 const TILE_SIZE: Pixels = px(26.);
 
 /// 徽标里那枚缩写用的字号。等宽、加粗 —— 四个字母也要在 26px 里站得下。
-const TILE_TEXT: Pixels = px(8.);
+const TILE_TEXT: Pixels = px(10.);
 
 /// 名字行的高度与两行之间的缝。地址行不钉行高：让字走自然行盒，
 /// 钉了行盒字形就不在盒的视觉中心，和右端居中的商标对不齐。
@@ -287,12 +287,11 @@ impl HostCard {
                         this.child(
                             img(OsIcon::from_platform(&self.host.platform).path())
                                 .size(PLATFORM_ICON)
-                                .flex_shrink_0()
-                                // 不垫偏移，和右边延迟点一样交给 items_center。
-                                // 早前名字用的 "monospace" 是假族名，回退到比例
-                                // 字体后字形偏上，才手补了 3px 垫高；现在名字
-                                // 走主题等宽族，字形在行盒里居中，那笔补偿反而
-                                // 把商标顶得比字高一截。
+                                .flex_shrink_0(), // 不垫偏移，和右边延迟点一样交给 items_center。
+                                                  // 早前名字用的 "monospace" 是假族名，回退到比例
+                                                  // 字体后字形偏上，才手补了 3px 垫高；现在名字
+                                                  // 走主题等宽族，字形在行盒里居中，那笔补偿反而
+                                                  // 把商标顶得比字高一截。
                         )
                         .child(
                             div()

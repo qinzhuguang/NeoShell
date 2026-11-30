@@ -7,7 +7,7 @@
 // 下证书被拒"都是预期结果，不是 bug。
 //
 // 这几条跨 ftp + service（要调 `crate::service::FtpService`），所以留在根包；
-// 连接层那些用私有项的纯规则单测在 `winssh-ftp` 里（`crates/winssh-ftp/src/tests/ftp/client.rs`）。
+// 连接层那些用私有项的纯规则单测在 `neoshell-ftp` 里（`crates/neoshell-ftp/src/tests/ftp/client.rs`）。
 
     use super::*;
     use crate::ftp::tls::CertTrust;
@@ -110,8 +110,8 @@
         crate::db::runtime().block_on(async {
             let service = live_connect(&live_host(FtpSecurity::Explicit)).await;
             let home = service.home().await.unwrap();
-            let name = crate::sftp::path::join(&home, "winssh-live-test.txt");
-            let renamed = crate::sftp::path::join(&home, "winssh-live-test-renamed.txt");
+            let name = crate::sftp::path::join(&home, "neoshell-live-test.txt");
+            let renamed = crate::sftp::path::join(&home, "neoshell-live-test-renamed.txt");
             let body = "你好，FTPS\nline 2\n";
 
             service.write_text(&name, body).await.expect("写");

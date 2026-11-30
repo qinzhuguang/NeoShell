@@ -20,7 +20,7 @@
 //!
 //! 本机 Shell 与 WSL 那两档没有 SSH 连接（见 [`Source`]）：字节源就是本机
 //! PTY。WSL 的文件栏不走 sftp 子系统，走 `\\wsl.localhost\<发行版>` 共享
-//! （见 `winssh_service::WslFileService`），但面板仍是同一个 [`SftpPanel`]；
+//! （见 `neoshell_service::WslFileService`），但面板仍是同一个 [`SftpPanel`]；
 //! 监控也不走 SSH，采集脚本经 `wsl.exe` 进发行版跑（`MonitorService::wsl`），
 //! 面板仍是同一个 [`MonitorPanel`]。
 //!
@@ -623,7 +623,7 @@ impl TerminalPanel {
             // 跨会话复制要从 Dock 里数出别的会话：宿主有这个弱句柄，面板没有。
             sftp_panel.update(cx, |panel, _| panel.bind_dock_area(dock_area.clone()));
             // WSL 的文件栏不走 SSH：这一档的"远端"就是本机的 `\\wsl.localhost`
-            // 共享（见 `winssh_wslfs`），没有要拨的号，面板一建好就把服务接上。
+            // 共享（见 `neoshell_wslfs`），没有要拨的号，面板一建好就把服务接上。
             // 展开那一栏时才真去列目录（`SftpPanel::set_open`）。
             if let Source::Wsl(distro) = &source {
                 let service = crate::service::WslFileService::new(distro.to_string());

@@ -911,7 +911,7 @@
       </div>
       <div class="col">
         <b>接线</b>：现有 russh 会话 → 新 exec 通道跑 <code>docker system dial-stdio</code> → <code>channel.into_stream()</code>（sftp/转发已在用）→ 包成 hyper 流 → <code>Docker::connect_with_custom_transport</code>。bollard 自己的 ssh.rs 就是这个形状，照抄结构、换掉传输。<br>
-        <b>分层</b>：新后端 crate <code>winssh-docker</code>（连接器 + 客户端 + 领域类型）→ <code>winssh-service</code> 加 <code>DockerService</code> → UI 加 <code>SessionTool::Docker</code> / <code>DockerView</code>（常驻终端标签页，bind / set_visible 与转发页同款）+ 详情弹窗。备选传输 <code>direct-streamlocal</code> 转发 docker.sock（russh 0.65 已支持），留作二期开关。<br>
+        <b>分层</b>：新后端 crate <code>neoshell-docker</code>（连接器 + 客户端 + 领域类型）→ <code>neoshell-service</code> 加 <code>DockerService</code> → UI 加 <code>SessionTool::Docker</code> / <code>DockerView</code>（常驻终端标签页，bind / set_visible 与转发页同款）+ 详情弹窗。备选传输 <code>direct-streamlocal</code> 转发 docker.sock（russh 0.65 已支持），留作二期开关。<br>
         <b>文件管理</b>：bollard 的 archive 三件套（<code>get_container_archive_info</code> HEAD stat / <code>download_from_container</code> GET tar / <code>upload_to_container</code> PUT tar）+ exec 列举 —— 停止的容器也能浏览与传输；版式、本地落盘与编辑器复用 SFTP 面板基建。
       </div>
     </div>

@@ -28,6 +28,7 @@
 //! 后者会把参数加到**每一个** crate 的编译上，一改就是整棵依赖树重编；
 //! 这个只作用在最终那个可执行文件上，依赖的缓存一个都不掉。
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use std::path::{Path, PathBuf};
 
 fn main() {
@@ -54,7 +55,7 @@ fn main() {
     {
         // macOS 上 broker 是 launchd 守护（见 `src/bin/broker.rs` 的模块文档），
         // `cargo run` / `cargo test` 时它要在 exe 旁边能找到 ——
-        // `winssh-broker-client` 找的就是这两个位置。
+        // `neoshell-broker-client` 找的就是这两个位置。
         copy_broker_sidecar();
     }
 
@@ -62,14 +63,14 @@ fn main() {
     {
         let mut res = winres::WindowsResource::new();
         res.set_icon("assets/app-icon.ico");
-        res.set("ProductName", "WinSSH Pro");
+        res.set("ProductName", "NeoShell");
         res.set(
             "FileDescription",
-            "WinSSH Pro - Native High-Performance SSH Client",
+            "NeoShell - Native High-Performance SSH Client",
         );
         res.set(
             "LegalCopyright",
-            "Copyright (C) 2026 WinSSH Pro Contributors",
+            "Copyright (C) 2026 NeoShell Contributors",
         );
         if let Err(e) = res.compile() {
             eprintln!("cargo:warning=Failed to compile Windows resource: {e}");
@@ -92,13 +93,12 @@ fn main() {
 ///
 /// 拷两处：`target/[<triple>/]<profile>/`（`cargo run` 与发版打包拿的 exe 在
 /// 这儿）和它下面的 `deps/`（`cargo test` 起的测试 exe 在这儿）。输出目录没有
-/// 环境变量可读，从 `OUT_DIR`（`<profile>/build/winssh-pro-<hash>/out`）往上数
+/// 环境变量可读，从 `OUT_DIR`（`<profile>/build/neoshell-<hash>/out`）往上数
 /// 三层是通行做法。内容没变就不重写：应用开着时 dll 被映射着，写不进去。
 #[cfg(target_os = "windows")]
 fn copy_wintun() {
     let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
         Ok("x86_64") => "x86_64",
-        Ok("x86") => "i686",
         Ok("aarch64") => "arm64",
         other => {
             println!(
@@ -112,10 +112,10 @@ fn copy_wintun() {
 }
 
 /// macOS 那一份。broker 被 `cargo build` 编出来之后由这里拷到 exe 旁边，
-/// 让 `winssh-broker-client` 在开发期也能找到 broker。它在打包出来
+/// 让 `neoshell-broker-client` 在开发期也能找到 broker。它在打包出来
 /// 的 `.app` 里就不该用这个位置 —— 打包脚本（`scripts/bundle-macos.sh`）
 /// 会把它放到 `Contents/Library/LaunchServices/` 去，那才是 macOS 上
-/// helper 该在的位置（这块的位置约定见 `winssh-broker-client` 的注释）。
+/// helper 该在的位置（这块的位置约定见 `neoshell-broker-client` 的注释）。
 #[cfg(target_os = "macos")]
 fn copy_broker_sidecar() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -126,15 +126,15 @@ fn copy_broker_sidecar() {
     let Some(profile) = profile_dir_from_out_dir(Path::new(&out_dir)).map(Path::to_path_buf) else {
         return;
     };
-    let source = profile.join("winssh-broker");
+    let source = profile.join("neoshell-broker");
     // broker 还没编出来（首次构建）就跳过 —— `cargo build` 的依赖顺序会
     // 在下一轮 build.rs 跑之前把它放到位，错过一轮不碍事。
     if !source.is_file() {
         return;
     }
     for candidate in [
-        profile.join("winssh-broker"),
-        profile.join("deps").join("winssh-broker"),
+        profile.join("neoshell-broker"),
+        profile.join("deps").join("neoshell-broker"),
     ] {
         // deps 那一份由 cargo 自然产出（`cargo test` 的产物就在那里），
         // 不需要我们拷 —— 只补 profile 根目录下"货车旁边"那一份。

@@ -127,7 +127,7 @@ pub fn encode(buffer: &mut [i16], temp: &mut [i16]) {
 // Inverse (decode) implementation
 // ---------------------------------------------------------------------------
 
-// PATCH(winssh-pro): the inverse transform below is a restructuring of the
+// PATCH(neoshell): the inverse transform below is a restructuring of the
 // upstream scalar lifter (kept further down as `decode_block_scalar`, the test
 // oracle). Upstream walks each row / column once, carrying the previous even
 // sample and high coefficient in registers — one sample per iteration, and the
@@ -352,7 +352,7 @@ fn decode_block_scalar(buffer: &mut [i16], temp: &mut [i16], n_l: usize, n_h: us
 ///
 /// Reconstructs `n_l + n_h` output samples from `n_l` low-pass and `n_h`
 /// high-pass coefficients.
-// PATCH(winssh-pro): test-only since `idwt_row_lifted` took over the decode path.
+// PATCH(neoshell): test-only since `idwt_row_lifted` took over the decode path.
 // Still `#[inline]`, as it was while it served decoding, so that the cost bench
 // times the path that actually shipped.
 #[cfg(test)]
@@ -401,7 +401,7 @@ fn idwt_row(low: &[i16], high: &[i16], dst: &mut [i16]) {
 /// 1D inverse DWT on a strided column.
 ///
 /// Reads from `src` with stride, writes to `dst` with stride.
-// PATCH(winssh-pro): test-only since `idwt_columns_lifted` took over the decode path
+// PATCH(neoshell): test-only since `idwt_columns_lifted` took over the decode path
 // (`#[inline]` kept for the same reason as on `idwt_row`).
 #[cfg(test)]
 #[inline]
@@ -756,7 +756,7 @@ mod tests {
         }
     }
 
-    // PATCH(winssh-pro): the lifted transform replaces upstream's on the decode
+    // PATCH(neoshell): the lifted transform replaces upstream's on the decode
     // path, so it has to agree bit for bit — including on full-range input,
     // where the i32 sums no longer fit i16 and the result wraps.
     #[test]

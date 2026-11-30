@@ -1,6 +1,6 @@
-## WinSSH Pro 项目
+## NeoShell 项目
 
-WinSSH Pro 是一个使用 rust+cargo+gpui+russh 构建的跨平台、原生高性能 SSH 客户端，为桌面用户提供超 120+fps 的高性能原生渲染体验。
+NeoShell 是一个使用 rust+cargo+gpui+russh 构建的跨平台、基于 Rust GPUI 的高性能 SSH 客户端，为桌面用户提供超 120+fps 的高性能原生渲染体验。
 
 ## 项目环境
 
@@ -18,22 +18,15 @@ WinSSH Pro 是一个使用 rust+cargo+gpui+russh 构建的跨平台、原生高�
   虚拟网卡那一档在 Windows 上要 `wintun.dll`：放在 `third_party/<架构>/`，
   `build.rs` 按目标架构拷到 exe 旁边（`cargo run` / `cargo test` 都找得到），
   发版 workflow 把它和 exe 一起打包
-- Clash 订阅（mihomo）：**不嵌库**，起一个子进程，通过它的 RESTful API 控制
-  （见 `src/clash/`）。那份内核**不由我们发、也不在构建期摆**：订阅页在缺内核时
-  引导用户从官方 GitHub Releases 下载到用户数据目录（见 `src/clash/downloader.rs`
-  与 `src/ui/dialogs/mihomo_download.rs`），`clash::runtime::binary_path` 会去那里找。
-  没有它应用照跑，只有 Clash 那一档会说"没找到 mihomo"。mihomo 建虚拟网卡时
-  按名字加载 `wintun.dll`，所以下载目录要和 `wintun.dll` 落在同一处 ——
-  `clash::downloader` 下完内核后会把 exe 旁边的 `wintun.dll` 一并拷到
-  mihomo 目录里（见 `copy_wintun_if_needed`）。
-  拨 TUN 要管理员权限：Windows 上拨开关时应用经一次 UAC 拉起自带的
-  `winssh-broker.exe`（`src/bin/broker.rs`）代管内核，GUI 留在用户态；
-  broker 随 GUI 退出自动收走内核，不装服务、不留后台，发版与主 exe 同目录打包
+  拨 TUN 要管理员权限：GUI 经 `neoshell-broker.exe`（`src/bin/broker.rs`）提权 ——
+  第一次拨 TUN 时一次 UAC 把它装成 SCM 服务常驻，之后走固定管道直连，由它建网卡、
+  拉起 `neoshell-easytier-host`；卸载时安装器发 `--uninstall-service` 收走，
+  发版与主 exe 同目录打包
 
 ## 开发规则
 
 - 组件化优先原则
-- 原生高性能原则
+- 高性能原则
 - 内存安全原则
 - 任何UI界面的实现必须阅读【参考代码】章节提到的代码库，从里面找可以复用的组件/模块，避免重复造轮子，非UI界面的需求不用参考
 - 不同的 UI 组件代码需要分类存放，比如弹窗类、面板类、菜单类等等，需要建立对应的类型目录存放组件代码
@@ -42,7 +35,7 @@ WinSSH Pro 是一个使用 rust+cargo+gpui+russh 构建的跨平台、原生高�
 
 ## workspace 与 crate 分层
 
-本工程是一个 Cargo workspace：根包 `winssh-pro` 只保留应用外壳（`main.rs`、`ui/`、
+本工程是一个 Cargo workspace：根包 `neoshell` 只保留应用外壳（`main.rs`、`ui/`、
 `tray/`、`assets.rs`、`i18n.rs`、`single_instance.rs`、`bin/broker.rs` 与 `build.rs`），
 其余按职责拆进 `crates/` 下的独立 crate。第三方依赖的版本钉子统一收在根 `Cargo.toml`
 的 `[workspace.dependencies]`，各 crate 用 `dep = { workspace = true }` 继承；
@@ -55,22 +48,22 @@ alacritty）与 `vendor/`（各补丁副本）是落在本仓库目录树里的�
 
 ```
 domain ← tls / db ← repository ← 后端 (ssh · proxy · sftp · s3 · ftp · webdav ·
-  serial · telnet · easytier · clash · broker-protocol · assistant · localfs ·
-  wslfs · zmodem · terminal · desktop · netstats · vnc · rdp · backup · monitor)
+  serial · telnet · easytier · broker-protocol · localfs ·
+  wslfs · zmodem · terminal · desktop · netstats · vnc · rdp · monitor)
   ← service ← 根包 (ui / tray / main)
 ```
 
-- `winssh-domain`：纯领域数据与编解码（`Host`、各 `*Settings`、`Forward`、代理数据、
+- `neoshell-domain`：纯领域数据与编解码（`Host`、各 `*Settings`、`Forward`、代理数据、
   `Credential`、`TrustedHost`、`Session` 读数、`Snippet`、命令历史、托盘开关）。只借 gpui
   的 `SharedString` 一个类型，不碰 ui / service，是全图最底层、谁都能依赖它。
-- `winssh-db`（SeaORM 连接 + 实体 + 迁移 + 应用级 tokio runtime）/ `winssh-repository`
+- `neoshell-db`（SeaORM 连接 + 实体 + 迁移 + 应用级 tokio runtime）/ `neoshell-repository`
   （纯数据访问）。
 - 各后端 crate：一个协议 / 子系统一个 crate，只依赖领域层与更底层的 crate，**不认识任何
   界面类型**。
-- `winssh-service`：服务层门面（唯一给 UI 的数据入口）。为免逐文件改路径，它的 `lib.rs`
-  用一组 `pub use winssh_x as x;` 把下层 crate 在本 crate 根上起了别名，服务各文件里的
+- `neoshell-service`：服务层门面（唯一给 UI 的数据入口）。为免逐文件改路径，它的 `lib.rs`
+  用一组 `pub use neoshell_x as x;` 把下层 crate 在本 crate 根上起了别名，服务各文件里的
   `crate::x::…` 旧路径无需改写即可解析。
-- 根包对每个下沉过的模块留一组 `pub use winssh_*::*` 兼容桩（`src/host.rs`、`src/ssh/`、
+- 根包对每个下沉过的模块留一组 `pub use neoshell_*::*` 兼容桩（`src/host.rs`、`src/ssh/`、
   `src/db/` …），ui 层里的 `crate::host`、`crate::ssh` 等旧路径照旧可用。
 
 给新功能找落点：先认清它属于哪一层，放进对应 crate。遇到本该往下却被上层拖住的环（某后端
@@ -120,8 +113,8 @@ domain ← tls / db ← repository ← 后端 (ssh · proxy · sftp · s3 · ftp
 
 单元测试一律外移到**被测模块所在 crate 的** `src/tests/`，不在源文件里写内联 `#[cfg(test)] mod tests { ... }`（工程已拆成多个 crate，每个 crate 都有自己的 `src/tests/`）：
 
-- **目录镜像源码树**：`crates/winssh-service/src/s3_service.rs` 的测试放
-  `crates/winssh-service/src/tests/s3_service.rs`，文件名与被测模块同名。某个 crate 的
+- **目录镜像源码树**：`crates/neoshell-service/src/s3_service.rs` 的测试放
+  `crates/neoshell-service/src/tests/s3_service.rs`，文件名与被测模块同名。某个 crate 的
   `src/tests/` 只放该 crate 的测试，不放生产代码。
 - **源文件末尾用 `#[path]` 挂回**：
   ```rust
@@ -150,7 +143,7 @@ domain ← tls / db ← repository ← 后端 (ssh · proxy · sftp · s3 · ftp
   不叫 `test_1`、`test_err`。
 - **线上踩过的坑要在断言旁留注释**：说清楚当时的事故关键词与原因
   （如 OSS 粘段那两条），日后回归或重构的人才知道这条测试在守什么。
-- 异步测试用 `winssh_db::runtime().block_on(...)`（根包里写 `crate::db::runtime`）。
+- 异步测试用 `neoshell_db::runtime().block_on(...)`（根包里写 `crate::db::runtime`）。
 - 环境敏感、容易随机器漂的测试标 `#[ignore]`，并在注释里记下当时的数
   （`monitor::tests::frame_cost` 那样）。
 
@@ -166,10 +159,6 @@ domain ← tls / db ← repository ← 后端 (ssh · proxy · sftp · s3 · ftp
   `CredentialVaultWindow`，它持有一份前者、只另画版式。
   凭据和主机是**取用**关系不是引用：主机表单里挑一条，把内容填进表单，
   存进 `hosts` 表的还是那份内容本身（见 `src/credential.rs` 的模块文档）。
-- **订阅（Subscription）**：一条保存下来的 Clash 配置 —— 名字、订阅地址，以及
-  **整份正文**，对应 `ClashSubscription`。正文整份进库，备份同步带的就是它。
-  按它跑起来的那个 mihomo 子进程叫**实例**（`clash::runtime`），本进程里同时
-  只有一个。
 - **活动栏（ActivityBar）**：最左边那条固定的窄栏，切换侧边栏视图，底部是全局动作。
 - **侧边栏（sidebar）**：活动栏与 Dock 之间那一栏，一次显示一个 `SidebarView`。
 
@@ -195,16 +184,16 @@ domain ← tls / db ← repository ← 后端 (ssh · proxy · sftp · s3 · ftp
 不是组件的两处：`src/ui/theme/`（主题、配色、图标这些"画法"）
 和 `src/ui/workspace.rs`（把上面这些拼起来的窗口外壳）。
 
-界面之外的领域与后端已拆成 `crates/` 下的独立 crate（见【workspace 与 crate 分层】），不再堆在根包 `src/` 下：领域数据在 `winssh-domain`（`Host`、`Credential`、`Session` 读数、命令历史等），终端内核在 `winssh-terminal`，对端资源采集在 `winssh-monitor`，组网在 `winssh-easytier`（含等它就绪的入口登记处 `portal`），Clash 订阅在 `winssh-clash`，各传输/文件后端各一个 crate。根包 `src/` 下只留一组 `pub use winssh_*::*` 兼容桩，`crate::host`、`crate::clash::runtime` 等旧路径仍可用。
+界面之外的领域与后端已拆成 `crates/` 下的独立 crate（见【workspace 与 crate 分层】），不再堆在根包 `src/` 下：领域数据在 `neoshell-domain`（`Host`、`Credential`、`Session` 读数、命令历史等），终端内核在 `neoshell-terminal`，对端资源采集在 `neoshell-monitor`，组网在 `neoshell-easytier`（含等它就绪的入口登记处 `portal`），各传输/文件后端各一个 crate。根包 `src/` 下只留一组 `pub use neoshell_*::*` 兼容桩，`crate::host` 等旧路径仍可用。
 
 数据访问走三层，UI 只认最上面那层（各自已拆成 crate；根包里的 `src/service/`、
 `src/repository/`、`src/db/` 是指向对应 crate 的兼容桩）：
 
 | 层 | crate | 职责 |
 | --- | --- | --- |
-| `winssh-service`（`*Service`） | 根包经 `crate::service::*` | 业务逻辑与领域模型转换，UI 拿数据的唯一入口（`HostService`、`CredentialService`、`MonitorService`） |
-| `winssh-repository`（`*Repository`） | 根包经 `crate::repository::*` | 数据仓，纯数据访问，不掺业务规则（`HostRepository`、`CredentialRepository`） |
-| `winssh-db` | 根包经 `crate::db::*` | SeaORM 连接、应用级 tokio runtime 与实体定义（`db::entities`） |
+| `neoshell-service`（`*Service`） | 根包经 `crate::service::*` | 业务逻辑与领域模型转换，UI 拿数据的唯一入口（`HostService`、`CredentialService`、`MonitorService`） |
+| `neoshell-repository`（`*Repository`） | 根包经 `crate::repository::*` | 数据仓，纯数据访问，不掺业务规则（`HostRepository`、`CredentialRepository`） |
+| `neoshell-db` | 根包经 `crate::db::*` | SeaORM 连接、应用级 tokio runtime 与实体定义（`db::entities`） |
 
 规矩：**UI 层一律通过服务层读写数据**，禁止直接触达 SeaORM 或 SQL；
 SeaORM 的异步操作跑在 `db::run` 桥接的应用级 tokio runtime 上，

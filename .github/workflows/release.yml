@@ -241,7 +241,7 @@ jobs:
     # 先在 main 上跑一次调试构建把缓存热起来。
     #
     # sccache 管不了的：构建脚本、proc-macro 和最后的可执行文件（要链接的都不缓存），
-    # 以及根包 `winssh-pro` 自己 —— 它是 bin，每次都编。
+    # 以及根包 `neoshell` 自己 —— 它是 bin，每次都编。
     env:
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
@@ -362,7 +362,7 @@ jobs:
       - name: Package release artifact
         shell: bash
         run: |
-          artifact="winssh-pro-${{ matrix.os }}-${{ matrix.arch }}"
+          artifact="neoshell-${{ matrix.os }}-${{ matrix.arch }}"
           mkdir -p dist
           if [[ "${{ matrix.os }}" == "linux" ]]; then
             cargo deb --no-build --target "${{ matrix.target }}" \
@@ -373,32 +373,32 @@ jobs:
             # dmg 是给人下载的主产物（拖进 Applications）；tar.gz 留着，
             # 它是脚本化安装 / Homebrew cask 更好接的那一份。
             ./scripts/dmg-macos.sh "${{ matrix.target }}"
-            tar -cf - -C "target/${{ matrix.target }}/release" "WinSSH Pro.app" | gzip -9 > "dist/$artifact.tar.gz"
+            tar -cf - -C "target/${{ matrix.target }}/release" "NeoShell.app" | gzip -9 > "dist/$artifact.tar.gz"
           else
             # wintun.dll 是虚拟网卡那一档（EasyTier TUN）按名字加载的驱动库，
             # 得和 exe 在同一个目录。build.rs 已按目标架构把它从 third_party/
             # 拷到了 exe 旁边，这里照原样一起打包；少了它 cp 直接失败。
-            # winssh-broker.exe 是拨 TUN 时经 UAC 拉起的提权服务
+            # neoshell-broker.exe 是拨 TUN 时经 UAC 拉起的提权服务
             # （见 src/bin/broker.rs），cargo 的必产物，与主 exe 同目录才能被找到。
-            # winssh-easytier-host.exe 是 EasyTier 虚拟网卡那一档的提权 host
+            # neoshell-easytier-host.exe 是 EasyTier 虚拟网卡那一档的提权 host
             # （见 src/bin/easytier_host.rs）：GUI 没提权时 broker 把整张网拉进
             # 这个进程，它也要与主 exe、wintun.dll 同目录。
             package_dir="$(mktemp -d)"
-            cp "target/${{ matrix.target }}/release/winssh-pro${{ matrix.extension }}" \
-              "target/${{ matrix.target }}/release/winssh-broker${{ matrix.extension }}" \
-              "target/${{ matrix.target }}/release/winssh-easytier-host${{ matrix.extension }}" \
+            cp "target/${{ matrix.target }}/release/neoshell${{ matrix.extension }}" \
+              "target/${{ matrix.target }}/release/neoshell-broker${{ matrix.extension }}" \
+              "target/${{ matrix.target }}/release/neoshell-easytier-host${{ matrix.extension }}" \
               "target/${{ matrix.target }}/release/wintun.dll" \
               "$package_dir/"
             tar -cf - -C "$package_dir" \
-              "winssh-pro${{ matrix.extension }}" winssh-broker${{ matrix.extension }} \
-              "winssh-easytier-host${{ matrix.extension }}" wintun.dll | gzip -9 > "dist/$artifact.tar.gz"
+              "neoshell${{ matrix.extension }}" neoshell-broker${{ matrix.extension }} \
+              "neoshell-easytier-host${{ matrix.extension }}" wintun.dll | gzip -9 > "dist/$artifact.tar.gz"
 
             # 保留 gzip 版兼容性，同时提供更小的 XZ 便携包。
             # 先生成未压缩 tar，再用 7-Zip 的 LZMA2 level 9 压成单流 .tar.xz。
             tar_path="$package_dir/$artifact.tar"
             tar -cf "$tar_path" -C "$package_dir" \
-              "winssh-pro${{ matrix.extension }}" winssh-broker${{ matrix.extension }} \
-              "winssh-easytier-host${{ matrix.extension }}" wintun.dll
+              "neoshell${{ matrix.extension }}" neoshell-broker${{ matrix.extension }} \
+              "neoshell-easytier-host${{ matrix.extension }}" wintun.dll
             seven_zip="/c/Program Files/7-Zip/7z.exe"
             if [[ ! -x "$seven_zip" ]]; then
               seven_zip="$(command -v 7z.exe || command -v 7z || true)"
@@ -451,7 +451,7 @@ jobs:
       - name: Upload release artifact
         uses: actions/upload-artifact@v7
         with:
-          name: winssh-pro-${{ matrix.os }}-${{ matrix.arch }}
+          name: neoshell-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
@@ -478,7 +478,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: dist
-          pattern: winssh-pro-*
+          pattern: neoshell-*
           merge-multiple: true
 
       # 用 git-cliff 而不是 GitHub 的 generate_release_notes：后者只列**已合并
@@ -516,8 +516,8 @@ jobs:
       # 下载后先验签再执行，防止更新接口或下载源被换掉时推出一个伪造的包。
       #
       # 密钥由仓库维护者生成一次、放进 Actions Secrets：
-      #   minisign -G -W -p winssh-pro.pub -s winssh-pro.key
-      #   gh secret set MINISIGN_SECRET_KEY < winssh-pro.key
+      #   minisign -G -W -p neoshell.pub -s neoshell.key
+      #   gh secret set MINISIGN_SECRET_KEY < neoshell.key
       # `-W` 表示私钥不加密 —— minisign 的密码是从 /dev/tty 读的，CI 里没有
       # tty，加密的私钥根本跑不通。私钥只存在于 Actions Secret 里，不出现在
       # 仓库与日志中。

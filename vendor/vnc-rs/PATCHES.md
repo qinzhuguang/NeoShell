@@ -33,7 +33,7 @@ MIT OR Apache-2.0，两份 LICENSE 与 `.cargo_vcs_info.json` 都原样留着）
 字节递上去。发 Latin-1 还是 UTF-8、扩展握手的时机与回退，都在应用侧
 （`src/vnc/clipboard.rs`），那里才是"看对端脸色"的地方。
 
-补丁里的新代码与注释都是中文，与 winssh-pro 其余代码一致；若将来想往上给
+补丁里的新代码与注释都是中文，与 neoshell 其余代码一致；若将来想往上给
 `vnc-rs` 提 PR，把中文注释翻成英文即可 —— 逻辑与上游风格是照着的
 （`vnc-rs` 自己的 `codec/` 就在同一个文件里写清每个字节的来历）。
 

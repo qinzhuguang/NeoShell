@@ -2074,7 +2074,7 @@ mod tests {
         assert_eq!(next, None);
     }
 
-    /// PATCHED(winssh-pro)：纯 COLR 字体（Twemoji Mozilla）的一面国旗走完
+    /// PATCHED(neoshell)：纯 COLR 字体（Twemoji Mozilla）的一面国旗走完
     /// 整条管线：整形期判成 emoji → `raster_bounds` 拿到非零包围盒
     /// → `rasterize_glyph` 产出**非全透明**的彩色位图。哪一步断了，断言的
     /// 顺序就指到哪里。字体字节取自应用侧 `assets/fonts/`，仅供本测试。

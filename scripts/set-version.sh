@@ -18,7 +18,7 @@
 #   scripts/set-version.sh 0.0.6            # 正式发版
 #   scripts/set-version.sh 0.0.5-dev.abc1234 # 调试构建（预发布段是合法的 semver）
 #
-# 顺带修一个历史遗留：`Cargo.lock` 里 `[[package]] name = "winssh-pro"`
+# 顺带修一个历史遗留：`Cargo.lock` 里 `[[package]] name = "neoshell"`
 # 那一段的版本号是单独的，`cargo build --locked` 会拿它跟 Cargo.toml 对账，
 # 只改 Cargo.toml 会直接报 "the lock file needs to be updated"。
 set -euo pipefail
@@ -73,17 +73,17 @@ if not ok:
 with open(cargo_toml, "w", encoding="utf-8") as f:
     f.writelines(lines)
 
-# Cargo.lock：找 `[[package]]` + `name = "winssh-pro"` 那一块。先定位 name
+# Cargo.lock：找 `[[package]]` + `name = "neoshell"` 那一块。先定位 name
 # 行，再在它之后、下一个 `[[package]]` 之前找 version。
 with open(cargo_lock, encoding="utf-8") as f:
     lines = f.readlines()
 name_ix = None
 for i, line in enumerate(lines):
-    if line.strip() == 'name = "winssh-pro"':
+    if line.strip() == 'name = "neoshell"':
         name_ix = i
         break
 if name_ix is None:
-    sys.exit('could not find name = "winssh-pro" in Cargo.lock')
+    sys.exit('could not find name = "neoshell" in Cargo.lock')
 for i in range(name_ix + 1, len(lines)):
     stripped = lines[i].strip()
     if stripped.startswith("[["):
@@ -92,7 +92,7 @@ for i in range(name_ix + 1, len(lines)):
         lines[i] = 'version = "%s"\n' % version
         break
 else:
-    sys.exit('could not find version for winssh-pro in Cargo.lock')
+    sys.exit('could not find version for neoshell in Cargo.lock')
 with open(cargo_lock, "w", encoding="utf-8") as f:
     f.writelines(lines)
 PY

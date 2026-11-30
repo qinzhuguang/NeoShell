@@ -26,11 +26,11 @@
 //! 它自己的工作线程上。菜单与图标事件因此可能来自别的线程，一律经 channel
 //! 送回前台任务处理，不在原生回调里碰 `App`。
 
-// 关窗缩托盘这个开关的配置缓存与编解码已下沉到 `winssh-domain`（见
-// `winssh_domain::tray`）；服务层直接用那边。这里再导出托盘 UI 自己要用的两个
+// 关窗缩托盘这个开关的配置缓存与编解码已下沉到 `neoshell-domain`（见
+// `neoshell_domain::tray`）；服务层直接用那边。这里再导出托盘 UI 自己要用的两个
 // （读开关、改开关），保持 `crate::tray::{close_to_tray, set_global}` 旧路径不变；
 // `encode`/`decode`（落库用的编解码）归服务层直接从领域层取，不在这里再导。
-pub use winssh_domain::tray::{global as close_to_tray, set_global};
+pub use neoshell_domain::tray::{global as close_to_tray, set_global};
 
 
 use std::sync::OnceLock;
@@ -161,7 +161,7 @@ pub fn install(cx: &mut App, main_window: WindowHandle<Root>) {
         .with_menu(Box::new(menu))
         // 左键留给"唤回窗口"，菜单走右键。
         .with_menu_on_left_click(false)
-        .with_tooltip("WinSSH Pro");
+        .with_tooltip("NeoShell");
 
     #[cfg(target_os = "macos")]
     let builder = builder.with_icon_templated(icon);

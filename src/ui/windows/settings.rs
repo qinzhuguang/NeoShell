@@ -499,7 +499,7 @@ impl SettingsWindow {
             },
         };
 
-        Settings::new(("winssh-settings", self.tab_seq))
+        Settings::new(("neoshell-settings", self.tab_seq))
             .with_group_variant(GroupBoxVariant::Fill)
             .sidebar_width(px(210.))
             .default_selected_index(default_index)
@@ -1020,9 +1020,9 @@ impl SettingsWindow {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(img("app-icon.png").size(px(64.))),
+                                    .child(img("app-icon.svg").size(px(64.))),
                             )
-                            .child(div().text_lg().font_bold().child("WinSSH Pro"))
+                            .child(div().text_lg().font_bold().child("NeoShell"))
                             .child(
                                 div()
                                     .px_2p5()
@@ -1035,7 +1035,7 @@ impl SettingsWindow {
                                     .child(concat!("v", env!("CARGO_PKG_VERSION"))),
                             )
                     })
-                    .keywords(["WinSSH", "Version", "About"]),
+                    .keywords(["NeoShell", "Version", "About"]),
                 ),
             )
     }

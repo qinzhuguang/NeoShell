@@ -18,7 +18,7 @@ set -euo pipefail
 # `codesign --verify`（"code has no resources but signature indicates they must be
 # present"）。但 ad-hoc 终究不是 Developer ID：浏览器下载下来 Gatekeeper 还是会拦
 # （右键「打开」可过），要彻底免手动就得买苹果开发者账号、走下面那条公证分支。
-APP_NAME="WinSSH Pro"
+APP_NAME="NeoShell"
 TARGET="${1:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -44,7 +44,7 @@ fi
 
 APP_DIR="target/${TARGET:+${TARGET}/}release/${APP_NAME}.app"
 DIST_DIR="dist"
-DMG_NAME="winssh-pro-${VERSION}-macos-${ARCH}"
+DMG_NAME="neoshell-${VERSION}-macos-${ARCH}"
 DMG_PATH="${DIST_DIR}/${DMG_NAME}.dmg"
 
 # 1. .app bundle（bundle-macos.sh 会按需先 cargo build --release）
@@ -63,7 +63,7 @@ codesign --verify --verbose=2 "${APP_DIR}"
 
 # 3. 铺卷内容：App + Applications 软链。用 mktemp 的独立暂存目录，
 #    免得软链落进 target/release 里被 tar / 增量构建反复带走。
-STAGING="$(mktemp -d "${TMPDIR:-/tmp}/winssh-dmg.XXXXXX")"
+STAGING="$(mktemp -d "${TMPDIR:-/tmp}/neoshell-dmg.XXXXXX")"
 trap 'rm -rf "${STAGING}"' EXIT
 cp -R "${APP_DIR}" "${STAGING}/"
 ln -s /Applications "${STAGING}/Applications"
