@@ -142,10 +142,9 @@ jobs:
             exit 1
           fi
 
-          if ! git -c http.extraheader="AUTHORIZATION: bearer ${GH_TOKEN}" \
-                ls-remote --exit-code --tags \
-                "https://github.com/${GITHUB_REPOSITORY}.git" \
-                "refs/tags/${TAG}" >/dev/null; then
+          if ! curl -fsS -H "Authorization: bearer ${GH_TOKEN}" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" \
+                >/dev/null; then
             echo "Tag '${TAG}' does not exist on origin."
             echo "Create and push it first: git tag ${TAG} && git push origin ${TAG}"
             exit 1
