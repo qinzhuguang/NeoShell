@@ -69,8 +69,10 @@ SetupIconFile=..\assets\app-icon.ico
 ; neoshell.exe 与开始菜单快捷方式；不影响安装包文件图标，必须在这里指。
 ; 这份 ico 必须带 16/32/48 等小尺寸位图条目：只有一张 256x256 PNG 时 Inno 虽能
 ; 编译通过，资源管理器取不到小图标，setup.exe 会显示默认图标而不是我们的 logo。
-UninstallDisplayIcon=..\assets\app-icon.ico
-; "应用和功能"里卸载项的图标，同上。
+UninstallDisplayIcon={app}\neoshell.exe
+; "应用和功能"里卸载项的图标。不能写相对路径：Inno 会把 ..\assets\app-icon.ico
+; 原样写进注册表，Windows 运行时解析不了，就显示成默认应用图标。指向装好的主
+; exe 即可，它已用 winres 嵌了 assets/app-icon.ico（见 build.rs）。
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
