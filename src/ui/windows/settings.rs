@@ -408,6 +408,9 @@ impl SettingsWindow {
                 return;
             }
         };
+        _ = handle.update(cx, |_, window, _| {
+            window.set_window_title(&t!("settings.window_title"));
+        });
         cx.set_global(ActiveSettingsWindow(handle));
     }
 

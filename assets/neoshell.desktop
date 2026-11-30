@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=NeoShell
-Comment=Native High-Performance SSH Client
+Comment=
 GenericName=SSH Client
 Exec=neoshell %u
 Icon=neoshell

@@ -68,10 +68,7 @@ fn main() {
             "FileDescription",
             "NeoShell - Native High-Performance SSH Client",
         );
-        res.set(
-            "LegalCopyright",
-            "Copyright (C) 2026 NeoShell Contributors",
-        );
+        res.set("LegalCopyright", "Copyright (C) 2026 NeoShell Contributors");
         if let Err(e) = res.compile() {
             eprintln!("cargo:warning=Failed to compile Windows resource: {e}");
         }
