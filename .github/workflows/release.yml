@@ -106,6 +106,8 @@ jobs:
         env:
           IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
           INPUT_TAG: ${{ inputs.tag }}
+          # 私有仓库下匿名的 git ls-remote 会报 "could not read Username"，校验 tag 要带 token
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -140,7 +142,8 @@ jobs:
             exit 1
           fi
 
-          if ! git ls-remote --exit-code --tags \
+          if ! git -c http.extraheader="AUTHORIZATION: bearer ${GH_TOKEN}" \
+                ls-remote --exit-code --tags \
                 "https://github.com/${GITHUB_REPOSITORY}.git" \
                 "refs/tags/${TAG}" >/dev/null; then
             echo "Tag '${TAG}' does not exist on origin."
