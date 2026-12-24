@@ -4,13 +4,13 @@
 
 # NeoShell
 
-跨平台桌面 SSH 客户端，Rust + GPUI 原生渲染，渲染目标 120fps。
+基于WinSSH Pro的跨平台桌面 SSH 客户端，Rust + GPUI 原生渲染，渲染目标 120fps。
 
 [![Version](https://img.shields.io/badge/version-0.0.5-0078D4)](https://github.com/qinzhuguang/neoshell/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](https://github.com/qinzhuguang/neoshell)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[官网](https://qinzhuguang.github.io/neoshell-website/) · [Releases](https://github.com/qinzhuguang/NeoShell/releases) · [Issues](https://github.com/qinzhuguang/NeoShell/issues)
+[Releases](https://github.com/qinzhuguang/NeoShell/releases) · [Issues](https://github.com/qinzhuguang/NeoShell/issues)
 
 <img src="docs/screenshot-workspace.png" width="900" alt="NeoShell 主工作区：终端、资源监控与 SFTP" />
 
@@ -77,7 +77,7 @@ cargo run --release
 ISCC /DAppVersion=0.1.4 scripts\win-installer.iss
 ```
 
-# 在 WSL Ubuntu 26 里打 Linux 包，分两步：先编 release 二进制，再用 `cargo-deb` / `cargo-generate-rpm` 打 `.deb` 和 `.rpm`。
+## 在 WSL Ubuntu 26 里打 Linux 包，分两步：先编 release 二进制，再用 `cargo-deb` / `cargo-generate-rpm` 打 `.deb` 和 `.rpm`。
 
 ## 1. 安装系统构建依赖
 
